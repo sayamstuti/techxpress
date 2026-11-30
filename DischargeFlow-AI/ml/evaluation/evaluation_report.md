@@ -1,7 +1,7 @@
 # DischargeFlow AI — Model Evaluation Report
 
-- **Model Version:** `v1.20261130.1839`
-- **Trained At (UTC):** `2026-11-30T18:39:20.273674+00:00`
+- **Model Version:** `v1.20261130.1849`
+- **Trained At (UTC):** `2026-11-30T18:49:27.204162+00:00`
 - **Dataset Rows:** `1800` (`1440` train / `360` test)
 - **Split Strategy:** `chronological_80_20` (chronological split prevents data leakage)
 

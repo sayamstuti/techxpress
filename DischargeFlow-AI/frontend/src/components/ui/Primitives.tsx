@@ -153,6 +153,7 @@ export function Modal({
           <h3 className="text-lg font-semibold text-navy-900">{title}</h3>
           <button
             type="button"
+            aria-label="Close modal"
             onClick={onClose}
             className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
           >

@@ -63,7 +63,12 @@ test.describe("DischargeFlow AI End-to-End Journeys", () => {
     await expect(page.getByText("Projected Impact:")).toBeVisible({ timeout: 10000 });
 
     await page.getByRole("link", { name: "Bed Management" }).click();
-    await expect(page.getByText("3D Isometric Hospital Digital Twin")).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText("Select a Hospital Ward Deck")).toBeVisible({ timeout: 10000 });
+    await page.getByRole("button", { name: /Cardiac Step-Down/i }).click();
+    await expect(page.getByRole("button", { name: "All Wards" })).toBeVisible();
+    await page.getByRole("button", { name: /CSD-01/i }).click();
+    await expect(page.getByText("3D Smart Bed Suite — CSD-01")).toBeVisible();
+    await page.getByRole("button", { name: "Close modal" }).click();
 
     await page.getByRole("link", { name: "Notifications" }).click();
     await expect(page.getByText("Notifications & SLA Alerts")).toBeVisible();

@@ -113,10 +113,15 @@ export interface Bed {
   last_cleaned_at: string | null;
   current_patient: {
     admission_id: string;
+    admission_number?: string;
     patient_id: string;
     name: string;
     mrn: string;
     admission_status: string;
+    diagnosis?: string;
+    acuity_level?: string;
+    attending_doctor?: string | null;
+    discharge_case_id?: string | null;
   } | null;
 }
 
