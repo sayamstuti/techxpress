@@ -1,0 +1,35 @@
+# Django Core
+Django>=5.1,<6.0
+djangorestframework>=3.15
+djangorestframework-simplejwt>=5.3
+django-filter>=24.3
+django-cors-headers>=4.4
+drf-spectacular>=0.27
+django-environ>=0.11
+dj-database-url>=2.2
+whitenoise>=6.7
+gunicorn>=22.0
+
+# Async / Real-time
+channels>=4.1
+channels-redis>=4.2
+daphne>=4.1
+celery>=5.4
+redis>=5.0
+
+# Database
+psycopg2-binary>=2.9
+
+# AI / ML
+pandas>=2.2
+numpy>=1.26
+scikit-learn>=1.5
+xgboost>=2.1
+shap>=0.46
+pm4py>=2.7
+joblib>=1.4
+
+# Reporting & Monitoring
+reportlab>=4.2
+sentry-sdk>=2.0
+python-dotenv>=1.0

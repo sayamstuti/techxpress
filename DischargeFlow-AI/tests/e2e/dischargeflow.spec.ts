@@ -1,0 +1,112 @@
+import { test, expect } from "@playwright/test";
+
+test.describe("DischargeFlow AI End-to-End Journeys", () => {
+  test("staff self-registration, dashboard 3D pipeline, command palette, patient & discharge workflow, and logout", async ({
+    page,
+  }) => {
+    const uniqueEmail = `e2e.doc.${Date.now()}@metrogeneral.org`;
+
+    // 1. Open /login and switch to Register tab
+    await page.goto("/login");
+    await expect(page.getByText("Welcome back")).toBeVisible();
+    await page.getByRole("button", { name: "Register" }).first().click();
+    await expect(page.getByText("Create Staff Account")).toBeVisible();
+
+    await page.locator('input[name="first_name"]').fill("Elena");
+    await page.locator('input[name="last_name"]').fill("Vance");
+    await page.locator('input[name="email"]').fill(uniqueEmail);
+    await page.locator('input[name="password"]').fill("ClinicalPass#2026");
+    await page.locator('input[name="confirm_password"]').fill("ClinicalPass#2026");
+    await page.getByRole("button", { name: "Register & Enter Command Center" }).click();
+
+    // 2. Dashboard loads with 3D pipeline & KPIs
+    await expect(page.getByText("Hospital Discharge Command Center")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("Automated Multi-Department Discharge Orchestration")).toBeVisible();
+    await expect(page.getByText("Total Admitted")).toBeVisible();
+
+    // 3. Test Command Palette (Ctrl+K)
+    await page.keyboard.press("Control+k");
+    await expect(page.getByPlaceholder(/Jump to module/i)).toBeVisible();
+    await page.getByPlaceholder(/Jump to module/i).fill("Patients");
+    await page.getByRole("button", { name: "Patients", exact: true }).click();
+    await expect(page.getByText("Patient Directory")).toBeVisible();
+
+    // 4. Search seeded patient
+    await page.getByPlaceholder(/Search by MRN/i).fill("MRN-10001");
+    await expect(page.getByText("James Miller")).toBeVisible();
+
+    // 5. Register a new patient via header button
+    await page.getByRole("button", { name: "Register Patient" }).first().click();
+    await expect(page.getByText("Register New Patient")).toBeVisible();
+    await page.locator('input[name="first_name"]').fill("Playwright");
+    await page.locator('input[name="last_name"]').fill("Verified");
+    await page.locator('input[name="date_of_birth"]').fill("1984-07-19");
+    await page.getByRole("button", { name: "Save Patient Record" }).click();
+    await expect(page.getByText("Playwright Verified")).toBeVisible({ timeout: 10000 });
+
+    // 6. Discharge Queue -> Tracker -> Run AI Risk Score
+    await page.getByRole("link", { name: "Discharge Queue" }).click();
+    await expect(page.getByText("Discharge Management Queue")).toBeVisible();
+    await page.getByRole("button", { name: "Open Tracker" }).first().click();
+    await expect(page.getByText("Step 1: Medical Ready")).toBeVisible();
+    await page.getByRole("button", { name: "Run AI Risk Score" }).click();
+    await expect(page.getByText("Top SHAP Feature Drivers")).toBeVisible({ timeout: 15000 });
+
+    // 7. Navigate to AI Bottlenecks, Beds, Notifications, Reports
+    await page.getByRole("link", { name: "AI Bottlenecks" }).click();
+    await expect(page.getByText("Explainable Bottleneck Intelligence")).toBeVisible({ timeout: 20000 });
+    await expect(page.getByText("AI Operational Recommendations")).toBeVisible();
+    await expect(page.getByText("Department Bottleneck Ranking")).toBeVisible();
+    await expect(page.getByText("Estimated vs Actual Discharge Completion Times")).toBeVisible();
+    await expect(page.getByText("Registered ML Models & Time-Split Evaluation")).toBeVisible();
+    await page.getByRole("button", { name: "Run ML Simulation" }).click();
+    await expect(page.getByText("Projected Impact:")).toBeVisible({ timeout: 10000 });
+
+    await page.getByRole("link", { name: "Bed Management" }).click();
+    await expect(page.getByText("3D Isometric Hospital Digital Twin")).toBeVisible({ timeout: 10000 });
+
+    await page.getByRole("link", { name: "Notifications" }).click();
+    await expect(page.getByText("Notifications & SLA Alerts")).toBeVisible();
+
+    await page.getByRole("link", { name: "Reports & Exports" }).click();
+    await expect(page.getByText("Reports & Operational Analytics")).toBeVisible();
+
+    // 8. Logout
+    await page.getByRole("button", { name: "Sign Out" }).click();
+    await expect(page.getByText("Welcome back")).toBeVisible();
+  });
+
+  test("demo login, all 20 admin/department modules, and responsive mobile layout check", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(err.message));
+
+    await page.goto("/login");
+    await expect(page.getByText("Welcome back")).toBeVisible();
+    await page.getByRole("button", { name: "Hospital Admin" }).click();
+    await page.locator("form").getByRole("button", { name: "Sign In" }).click();
+    await expect(page.getByText("Hospital Discharge Command Center")).toBeVisible({ timeout: 15000 });
+
+    // Visit remaining operational & admin pages to confirm zero runtime errors and real data loading
+    const navChecks: Array<[string, RegExp]> = [
+      ["Admissions", /Admission Management/i],
+      ["Department Hub", /Department Clearance Dashboards/i],
+      ["Billing Clearance", /Billing & Revenue Clearance/i],
+      ["Pharmacy Clearance", /Pharmacy & Medication Reconciliation/i],
+      ["Nursing Clearance", /Nursing Clearance/i],
+      ["Transport Desk", /Patient Transport/i],
+      ["Audit Logs", /Immutable Audit Trails/i],
+      ["Users & Roles", /User & Role-Based Access Control/i],
+      ["System Settings", /Hospital & System Settings/i],
+    ];
+    for (const [linkName, headingRegex] of navChecks) {
+      await page.getByRole("link", { name: linkName }).click();
+      await expect(page.getByText(headingRegex).first()).toBeVisible({ timeout: 10000 });
+    }
+
+    // Mobile responsive viewport check
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await expect(page.getByText("Hospital Discharge Command Center")).toBeVisible({ timeout: 10000 });
+    expect(errors).toEqual([]);
+  });
+});

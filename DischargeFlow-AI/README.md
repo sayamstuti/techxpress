@@ -1,0 +1,83 @@
+# DischargeFlow AI (TX-HSM-03)
+
+**Patient Discharge Bottleneck Analyzer & Multi-Department Clearance Workflow Automator**
+
+DischargeFlow AI is a full-stack hospital discharge orchestration platform built with **Django 5**, **Django REST Framework**, **SimpleJWT**, **Django Channels**, **Celery**, **PostgreSQL**, **Redis**, **React 19 + TypeScript + Vite**, **Tailwind CSS**, and **Scikit-learn / XGBoost / SHAP / PM4Py**.
+
+## Key Capabilities
+- **10-Step Transaction-Safe Discharge Workflow Engine**: Doctor medical-ready authorization (`select_for_update()` + `transaction.atomic()`), automatic creation of parallel clearances (Billing, Pharmacy, Nursing, Transport), SLA tracking, overdue escalation, physician clinical holds, physical departure gating, and post-departure bed release.
+- **Strict Clinical Safety Rule**: Automated workflows, admin actions, and AI risk scores **never** override an active physician clinical hold or bypass medical-ready authorization.
+- **Role-Based Access Control (8 Roles)** + **Hospital-Level Data Isolation**: Enforced in backend DRF permissions and querysets (`SUPER_ADMIN`, `HOSPITAL_ADMIN`, `DOCTOR`, `BILLING_STAFF`, `PHARMACIST`, `NURSE`, `TRANSPORT_STAFF`, `AUDITOR`).
+- **Real-Time Synchronization**: Django Channels WebSockets (`/ws/hospital-updates/`) + Celery scheduled SLA reminders & overdue alerts.
+- **Explainable AI & Process Mining**: Time-aware 80/20 split ML pipeline comparing Logistic/Ridge baselines vs Random Forest vs XGBoost, SHAP feature attributions, PM4Py Directly-Follows Graph discovery, and bed turnover forecasting.
+- **Audit Trails & Reporting**: Immutable audit logs, CSV discharge reports, and ReportLab executive PDF exports.
+
+## Project Structure
+```
+DischargeFlow-AI/
+  frontend/       # React 19 + TypeScript + Vite + Tailwind + TanStack Query + Zustand
+  backend/        # Django 5 + DRF + Channels + Celery modular apps
+  ml/             # Dataset schema, chronological training, joblib models, evaluation metrics
+  tests/          # Pytest backend/integration tests + Playwright E2E tests
+  docker/         # Dockerfiles + Nginx reverse proxy config
+  docs/           # Architecture & database ERD documentation
+  docker-compose.yml
+  .env.example
+```
+
+## Local Development Setup
+
+### 1. Backend
+```bash
+cd DischargeFlow-AI/backend
+pip install -r requirements/dev.txt
+python manage.py migrate
+python manage.py seed_demo_data
+python manage.py runserver
+# Or with ASGI WebSockets:
+daphne -b 0.0.0.0 -p 8000 config.asgi:application
+```
+
+### 2. Frontend
+```bash
+cd DischargeFlow-AI/frontend
+npm install
+npm run dev
+```
+Open `http://localhost:5173` and sign in with any synthetic demo account (password: `DischargeFlow#2026`):
+- `doctor@dischargeflow.ai` (Doctor)
+- `admin@dischargeflow.ai` (Hospital Admin)
+- `billing@dischargeflow.ai` (Billing Staff)
+- `pharmacy@dischargeflow.ai` (Pharmacist)
+- `nurse@dischargeflow.ai` (Nurse)
+- `transport@dischargeflow.ai` (Transport Staff)
+- `auditor@dischargeflow.ai` (Auditor)
+- `superadmin@dischargeflow.ai` (Super Admin)
+
+### 3. Running Tests
+```bash
+# Backend Pytest
+cd DischargeFlow-AI/backend
+pytest -v
+
+# Frontend Build Check
+cd DischargeFlow-AI/frontend
+npm run build
+
+# End-to-End Playwright
+cd DischargeFlow-AI/frontend
+npx playwright test
+```
+
+## Production Deployment (Docker Compose)
+```bash
+cp .env.example .env
+# Edit .env with production secrets, ALLOWED_HOSTS, and CORS_ALLOWED_ORIGINS
+docker compose up --build -d
+```
+Services started:
+- `postgres` (PostgreSQL 16 with persistent volume)
+- `redis` (Redis 7 for Channels + Celery broker/backend)
+- `backend` (Daphne ASGI server with automated migrations & healthcheck at `/api/v1/health/`)
+- `celery_worker` & `celery_beat` (SLA reminders, overdue detection, dashboard metric broadcasts)
+- `frontend` (Nginx serving compiled React SPA + reverse-proxying `/api/` and `/ws/`)

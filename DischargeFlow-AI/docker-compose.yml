@@ -1,0 +1,96 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: dischargeflow
+      POSTGRES_USER: dischargeflow
+      POSTGRES_PASSWORD: dischargeflow_secret
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dischargeflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    env_file:
+      - .env.example
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      USE_SQLITE_FALLBACK: "False"
+      USE_INMEMORY_CHANNELS: "False"
+      CELERY_TASK_ALWAYS_EAGER: "False"
+      DATABASE_URL: postgresql://dischargeflow:dischargeflow_secret@postgres:5432/dischargeflow
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+      DJANGO_ALLOWED_HOSTS: "*"
+    command: >
+      sh -c "python manage.py migrate &&
+             python manage.py seed_demo_data &&
+             daphne -b 0.0.0.0 -p 8000 config.asgi:application"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  celery_worker:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      USE_SQLITE_FALLBACK: "False"
+      USE_INMEMORY_CHANNELS: "False"
+      DATABASE_URL: postgresql://dischargeflow:dischargeflow_secret@postgres:5432/dischargeflow
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+    command: celery -A config worker -l info
+    depends_on:
+      - backend
+      - redis
+
+  celery_beat:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      USE_SQLITE_FALLBACK: "False"
+      USE_INMEMORY_CHANNELS: "False"
+      DATABASE_URL: postgresql://dischargeflow:dischargeflow_secret@postgres:5432/dischargeflow
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+    command: celery -A config beat -l info
+    depends_on:
+      - backend
+      - redis
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+
+volumes:
+  pgdata:

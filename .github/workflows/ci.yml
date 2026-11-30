@@ -1,0 +1,57 @@
+name: DischargeFlow AI CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend dependencies
+        run: pip install -r DischargeFlow-AI/backend/requirements/dev.txt
+      - name: Run Django check, OpenAPI schema & Pytest
+        working-directory: DischargeFlow-AI/backend
+        env:
+          USE_SQLITE_FALLBACK: "True"
+          USE_INMEMORY_CHANNELS: "True"
+        run: |
+          python manage.py check
+          python manage.py spectacular --file /tmp/schema.yaml --validate
+          pytest -v
+
+  frontend-and-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install & build frontend
+        working-directory: DischargeFlow-AI/frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Install Playwright & run E2E against live servers
+        working-directory: DischargeFlow-AI/frontend
+        env:
+          USE_SQLITE_FALLBACK: "True"
+          USE_INMEMORY_CHANNELS: "True"
+        run: |
+          pip install -r ../backend/requirements/base.txt
+          python ../backend/manage.py migrate
+          python ../backend/manage.py seed_demo_data
+          npx playwright install chromium
+          python -m daphne -b 127.0.0.1 -p 8000 config.asgi:application --verbosity 0 &
+          npm run preview -- --host 127.0.0.1 --port 5173 &
+          sleep 5
+          NODE_PATH=$(pwd)/node_modules npx playwright test --reporter=list

@@ -1,0 +1,82 @@
+{
+  "version": "v1.20261130.1839",
+  "trained_at": "2026-11-30T18:39:20.273674+00:00",
+  "dataset_rows": 1800,
+  "train_rows": 1440,
+  "test_rows": 360,
+  "split_strategy": "chronological_80_20",
+  "feature_names": [
+    "hour_of_day",
+    "day_of_week",
+    "is_weekend",
+    "acuity_encoded",
+    "admission_type_encoded",
+    "destination_encoded",
+    "ward_type_encoded",
+    "billing_pending_count",
+    "pharmacy_pending_count",
+    "nursing_pending_count",
+    "transport_pending_count",
+    "transport_available_escorts",
+    "hist_billing_avg_min",
+    "hist_pharmacy_avg_min",
+    "hist_nursing_avg_min",
+    "hist_transport_avg_min"
+  ],
+  "classification": {
+    "selected_model": "xgboost_clf",
+    "artifact_path": "C:\\Users\\chira\\OneDrive\\Desktop\\techexpress\\DischargeFlow-AI\\ml\\models\\delay_risk_classifier.joblib",
+    "candidates": {
+      "dummy_majority_baseline": {
+        "roc_auc": 0.5,
+        "f1": 0.0,
+        "precision": 0.0,
+        "recall": 0.0
+      },
+      "logistic_baseline": {
+        "roc_auc": 0.824,
+        "f1": 0.7157,
+        "precision": 0.7179,
+        "recall": 0.7134
+      },
+      "random_forest_clf": {
+        "roc_auc": 0.8333,
+        "f1": 0.711,
+        "precision": 0.7431,
+        "recall": 0.6815
+      },
+      "xgboost_clf": {
+        "roc_auc": 0.8549,
+        "f1": 0.7355,
+        "precision": 0.7451,
+        "recall": 0.7261
+      }
+    }
+  },
+  "regression": {
+    "selected_model": "xgboost_reg",
+    "artifact_path": "C:\\Users\\chira\\OneDrive\\Desktop\\techexpress\\DischargeFlow-AI\\ml\\models\\clearance_time_regressor.joblib",
+    "candidates": {
+      "dummy_mean_baseline": {
+        "mae": 12.28,
+        "rmse": 15.238,
+        "r2": -0.0005
+      },
+      "ridge_baseline": {
+        "mae": 8.917,
+        "rmse": 11.779,
+        "r2": 0.4021
+      },
+      "random_forest_reg": {
+        "mae": 7.841,
+        "rmse": 10.124,
+        "r2": 0.5583
+      },
+      "xgboost_reg": {
+        "mae": 7.343,
+        "rmse": 9.265,
+        "r2": 0.6301
+      }
+    }
+  }
+}
