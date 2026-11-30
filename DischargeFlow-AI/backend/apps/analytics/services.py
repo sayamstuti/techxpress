@@ -173,3 +173,99 @@ class AnalyticsService:
             "ward_occupancy": wards,
             "activity_feed": activity_feed,
         }
+
+    @staticmethod
+    def get_shift_handoff_briefing(hospital_id=None) -> dict:
+        now = timezone.now()
+        dc_qs = DischargeCase.objects.select_related(
+            "admission__patient", "admission__ward", "admission__bed", "clinical_hold_by"
+        ).prefetch_related("clearance_tasks")
+        task_qs = ClearanceTask.objects.select_related("discharge_case__admission__patient")
+        bed_qs = Bed.objects.select_related("ward").filter(is_active=True)
+
+        if hospital_id:
+            dc_qs = dc_qs.filter(hospital_id=hospital_id)
+            task_qs = task_qs.filter(hospital_id=hospital_id)
+            bed_qs = bed_qs.filter(hospital_id=hospital_id)
+
+        active_cases = list(
+            dc_qs.exclude(status__in=[DischargeCase.Status.COMPLETED, DischargeCase.Status.CANCELLED])
+        )
+
+        ready_for_departure = [
+            {
+                "id": str(c.id),
+                "case_number": c.case_number,
+                "patient_name": c.admission.patient.full_name,
+                "ward_bed": f"{c.admission.ward.name} / {c.admission.bed.bed_number if c.admission.bed else '—'}",
+            }
+            for c in active_cases
+            if c.status == DischargeCase.Status.READY_FOR_DEPARTURE
+        ]
+
+        clinical_holds = [
+            {
+                "id": str(c.id),
+                "case_number": c.case_number,
+                "patient_name": c.admission.patient.full_name,
+                "reason": c.clinical_hold_reason,
+                "doctor": c.clinical_hold_by.full_name if c.clinical_hold_by else "Physician",
+            }
+            for c in active_cases
+            if c.clinical_hold
+        ]
+
+        high_risk = [
+            {
+                "id": str(c.id),
+                "case_number": c.case_number,
+                "patient_name": c.admission.patient.full_name,
+                "ai_risk_score": c.ai_risk_score,
+                "ai_estimated_minutes": c.ai_estimated_minutes,
+            }
+            for c in active_cases
+            if (c.ai_risk_score or 0) >= 50
+        ]
+
+        overdue_tasks = [
+            {
+                "id": str(t.id),
+                "discharge_case_id": str(t.discharge_case_id),
+                "case_number": t.discharge_case.case_number,
+                "patient_name": t.discharge_case.admission.patient.full_name,
+                "task_type": t.task_type,
+                "minutes_overdue": max(1, round((now - t.due_at).total_seconds() / 60.0)),
+                "escalation_level": t.escalation_level,
+            }
+            for t in task_qs.filter(
+                Q(status=ClearanceTask.Status.OVERDUE)
+                | (Q(status__in=[ClearanceTask.Status.PENDING, ClearanceTask.Status.IN_PROGRESS]) & Q(due_at__lt=now))
+            )[:15]
+        ]
+
+        cleaning_beds = [
+            {"id": str(b.id), "bed_number": b.bed_number, "ward": b.ward.name}
+            for b in bed_qs.filter(status=Bed.Status.CLEANING)[:20]
+        ]
+
+        # Shift operational health score (0-100)
+        penalty = len(overdue_tasks) * 9 + len(clinical_holds) * 5 + len(high_risk) * 4
+        readiness_score = max(35, min(100, 100 - penalty + len(ready_for_departure) * 3))
+
+        return {
+            "generated_at": now.isoformat(),
+            "shift_readiness_score": readiness_score,
+            "summary_counts": {
+                "active_cases": len(active_cases),
+                "ready_for_departure": len(ready_for_departure),
+                "clinical_holds": len(clinical_holds),
+                "high_risk_cases": len(high_risk),
+                "overdue_tasks": len(overdue_tasks),
+                "beds_in_cleaning": len(cleaning_beds),
+            },
+            "ready_for_departure": ready_for_departure,
+            "clinical_holds": clinical_holds,
+            "high_risk_cases": high_risk,
+            "overdue_tasks": overdue_tasks,
+            "cleaning_beds": cleaning_beds,
+        }

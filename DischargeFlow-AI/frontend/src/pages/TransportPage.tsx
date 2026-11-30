@@ -1,11 +1,13 @@
 import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
 import { Ambulance, CheckCircle2 } from "lucide-react";
 import { clearanceApi } from "@/services/endpoints";
 import { getApiErrorMessage } from "@/services/api";
 import { useAuthStore } from "@/store/authStore";
 import { Button, Card, EmptyState, LoadingState, Modal, PageHeader, StatusBadge } from "@/components/ui/Primitives";
+import { MotionFadeIn, PulseBeacon } from "@/components/ui/MotionPrimitives";
 import { formatDateTime } from "@/utils/format";
 import type { TransportRequest } from "@/types";
 
@@ -66,6 +68,34 @@ export function TransportPage() {
         title="Patient Transport & Departure Coordination"
         description="Dispatch wheelchairs, stretchers, or ambulances and coordinate exit arrival."
       />
+
+      {/* 3D Glass Departure Bay Hero */}
+      <MotionFadeIn>
+        <div className="relative overflow-hidden rounded-2xl border border-navy-800 bg-navy-950 text-white shadow-lg">
+          <div className="grid grid-cols-1 lg:grid-cols-12">
+            <div className="relative z-10 flex flex-col justify-center p-6 lg:col-span-7">
+              <div className="inline-flex w-fit items-center gap-2 rounded-full border border-teal-400/30 bg-teal-500/15 px-3 py-1 text-xs font-semibold text-teal-200">
+                <PulseBeacon color="teal" />
+                Live Exit Bay & Escort Dispatch
+              </div>
+              <h2 className="mt-2.5 text-xl font-bold">Smart Departure Canopy & Mobility Coordination</h2>
+              <p className="mt-1 text-xs text-slate-300">
+                Coordinate wheelchair, stretcher, and ambulance transfers to prevent last-mile departure delays.
+              </p>
+            </div>
+            <div className="relative min-h-[160px] overflow-hidden lg:col-span-5">
+              <motion.img
+                src="/images/ambulance-transport-3d.jpg"
+                alt="3D Hospital Departure Bay"
+                animate={{ scale: [1, 1.03, 1] }}
+                transition={{ repeat: Infinity, duration: 10, ease: "easeInOut" }}
+                className="h-full w-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-navy-950 via-navy-950/30 to-transparent" />
+            </div>
+          </div>
+        </div>
+      </MotionFadeIn>
 
       <Card>
         {isLoading ? (

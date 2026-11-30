@@ -115,6 +115,7 @@ export const clearanceApi = {
   updateStatus: (id: string, data: Record<string, unknown>) =>
     api.post<ClearanceTask>(`/clearances/${id}/update-status/`, data).then((r) => r.data),
   checkOverdue: () => api.post<{ flagged_overdue: number }>("/clearances/check-overdue/").then((r) => r.data),
+  bulkEscalate: () => api.post<{ escalated_count: number; timestamp: string }>("/clearances/bulk-escalate/").then((r) => r.data),
   billingList: (params?: Record<string, string>) =>
     api.get<PaginatedResponse<BillingRecord>>("/billing/", { params }).then((r) => r.data),
   updateBilling: (id: string, data: Record<string, unknown>) =>
@@ -143,6 +144,7 @@ export const clearanceApi = {
 
 export const analyticsApi = {
   dashboard: () => api.get<DashboardMetrics>("/analytics/dashboard/").then((r) => r.data),
+  shiftHandoff: () => api.get<Record<string, any>>("/analytics/shift-handoff/").then((r) => r.data),
   aiOverview: () => api.get<Record<string, any>>("/ai/overview/").then((r) => r.data),
   bottlenecks: () => api.get<Record<string, any>>("/ai/bottlenecks/").then((r) => r.data),
   estimatedCompletion: (discharge_case_id?: string) =>

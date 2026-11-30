@@ -91,6 +91,12 @@ test.describe("DischargeFlow AI End-to-End Journeys", () => {
     await page.locator("form").getByRole("button", { name: "Sign In" }).click();
     await expect(page.getByText("Hospital Discharge Command Center")).toBeVisible({ timeout: 15000 });
 
+    // Open Live Shift Handoff Briefing 3D glass modal
+    await page.getByRole("button", { name: /Shift Handoff Briefing/i }).click();
+    await expect(page.getByText("Live Shift Handoff & Operational Briefing")).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText("Shift Operational Readiness Index")).toBeVisible();
+    await page.getByRole("button", { name: "Close" }).click();
+
     // Visit remaining operational & admin pages to confirm zero runtime errors and real data loading
     const navChecks: Array<[string, RegExp]> = [
       ["Admissions", /Admission Management/i],
@@ -106,6 +112,10 @@ test.describe("DischargeFlow AI End-to-End Journeys", () => {
     for (const [linkName, headingRegex] of navChecks) {
       await page.getByRole("link", { name: linkName }).click();
       await expect(page.getByText(headingRegex).first()).toBeVisible({ timeout: 10000 });
+      if (linkName === "Department Hub") {
+        await expect(page.getByText("3D Inter-Departmental SLA Command Hub")).toBeVisible();
+        await expect(page.getByRole("button", { name: /Escalate to Supervisors/i })).toBeVisible();
+      }
     }
 
     // Mobile responsive viewport check

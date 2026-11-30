@@ -1,15 +1,17 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, BrainCircuit, Search, ShieldAlert } from "lucide-react";
+import { ArrowRight, BrainCircuit, ClipboardCheck, Search, ShieldAlert } from "lucide-react";
 import { dischargeApi } from "@/services/endpoints";
 import { Button, Card, EmptyState, LoadingState, PageHeader, StatusBadge } from "@/components/ui/Primitives";
+import { ShiftHandoff3DModal } from "@/components/ShiftHandoff3DModal";
 import { formatDateTime, formatMinutes } from "@/utils/format";
 
 export function DischargesPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [handoffOpen, setHandoffOpen] = useState(false);
 
   const { data, isLoading } = useQuery({
     queryKey: ["discharges", search, statusFilter],
@@ -26,9 +28,15 @@ export function DischargesPage() {
         title="Discharge Management Queue"
         description="Monitor active discharge cases, department clearance progress, clinical holds, and AI delay risk."
         actions={
-          <Button variant="outline" onClick={() => navigate("/admissions")}>
-            Initiate from Admissions
-          </Button>
+          <>
+            <Button variant="secondary" onClick={() => setHandoffOpen(true)}>
+              <ClipboardCheck className="h-4 w-4 text-teal-300" />
+              Shift Handoff Briefing
+            </Button>
+            <Button variant="outline" onClick={() => navigate("/admissions")}>
+              Initiate from Admissions
+            </Button>
+          </>
         }
       />
 
@@ -131,6 +139,7 @@ export function DischargesPage() {
           </div>
         )}
       </Card>
+      <ShiftHandoff3DModal open={handoffOpen} onClose={() => setHandoffOpen(false)} />
     </div>
   );
 }

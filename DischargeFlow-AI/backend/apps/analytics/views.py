@@ -19,3 +19,16 @@ class DashboardAnalyticsView(APIView):
             hospital_id = request.query_params.get("hospital")
         data = AnalyticsService.get_dashboard_metrics(hospital_id=hospital_id)
         return Response(data)
+
+
+class ShiftHandoffBriefingView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(responses={200: serializers.DictField()})
+    def get(self, request):
+        user = request.user
+        role = get_user_role_name(user)
+        hospital_id = user.hospital_id
+        if role == ROLE_SUPER_ADMIN and request.query_params.get("hospital"):
+            hospital_id = request.query_params.get("hospital")
+        return Response(AnalyticsService.get_shift_handoff_briefing(hospital_id=hospital_id))

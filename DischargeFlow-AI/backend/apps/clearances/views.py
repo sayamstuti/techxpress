@@ -50,3 +50,51 @@ class ClearanceTaskViewSet(HospitalScopedMixin, viewsets.ReadOnlyModelViewSet):
         hospital_id = self.get_active_hospital_id()
         count = ClearanceService.flag_overdue_tasks(hospital_id=hospital_id)
         return Response({"flagged_overdue": count})
+
+    @action(detail=False, methods=["post"], url_path="bulk-escalate")
+    def bulk_escalate(self, request):
+        from apps.audit.services import AuditService
+        from apps.core.permissions import ROLE_HOSPITAL_ADMIN, ROLE_SUPER_ADMIN, get_user_role_name
+        from apps.discharges.services import TASK_ROLE_MAP
+        from apps.notifications.models import Notification
+        from apps.notifications.services import NotificationService
+        from django.utils import timezone
+        from rest_framework.exceptions import PermissionDenied
+
+        if get_user_role_name(request.user) not in (ROLE_SUPER_ADMIN, ROLE_HOSPITAL_ADMIN):
+            raise PermissionDenied("Only Admins can trigger bulk supervisor escalations.")
+
+        hospital_id = self.get_active_hospital_id()
+        ClearanceService.flag_overdue_tasks(hospital_id=hospital_id)
+        now = timezone.now()
+        overdue_qs = ClearanceTask.objects.filter(
+            status=ClearanceTask.Status.OVERDUE
+        ).select_related("discharge_case__admission__patient")
+        if hospital_id:
+            overdue_qs = overdue_qs.filter(hospital_id=hospital_id)
+
+        escalated = 0
+        for task in overdue_qs:
+            task.escalation_level += 1
+            task.save(update_fields=["escalation_level", "updated_at"])
+            escalated += 1
+            NotificationService.notify_department_roles(
+                hospital_id=task.hospital_id,
+                role_names=[TASK_ROLE_MAP[task.task_type], ROLE_HOSPITAL_ADMIN],
+                title=f"Supervisor Escalation L{task.escalation_level}: {task.task_type}",
+                message=f"Urgent supervisor review requested for {task.discharge_case.case_number} ({task.discharge_case.admission.patient.full_name}).",
+                notification_type=Notification.NotificationType.TASK_OVERDUE,
+                severity=Notification.Severity.CRITICAL,
+                related_model="ClearanceTask",
+                related_id=task.id,
+            )
+
+        AuditService.log(
+            action="ESCALATE",
+            resource_type="ClearanceTask",
+            description=f"Triggered supervisor escalation for {escalated} overdue clearance task(s).",
+            actor=request.user,
+            hospital_id=hospital_id,
+            request=request,
+        )
+        return Response({"escalated_count": escalated, "timestamp": now.isoformat()})

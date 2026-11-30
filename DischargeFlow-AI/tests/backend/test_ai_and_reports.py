@@ -108,6 +108,19 @@ def test_ai_prediction_shap_analytics_and_reports(hospital_fixture):
     assert dash.status_code == 200
     assert dash.data["kpis"]["total_admitted_patients"] == 1
 
+    handoff = doc_c.get("/api/v1/analytics/shift-handoff/")
+    assert handoff.status_code == 200
+    assert "shift_readiness_score" in handoff.data
+    assert "summary_counts" in handoff.data
+
+    # Bulk escalation is admin-only; physician must receive 403
+    doc_esc = doc_c.post("/api/v1/clearances/bulk-escalate/", {}, format="json")
+    assert doc_esc.status_code == 403
+
+    admin_esc = admin_c.post("/api/v1/clearances/bulk-escalate/", {}, format="json")
+    assert admin_esc.status_code == 200
+    assert "escalated_count" in admin_esc.data
+
     csv_res = admin_c.get("/api/v1/reports/export/discharges.csv")
     assert csv_res.status_code == 200
     assert "Case Number" in csv_res.content.decode("utf-8")
