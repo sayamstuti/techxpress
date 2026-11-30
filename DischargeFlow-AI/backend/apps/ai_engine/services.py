@@ -1,5 +1,6 @@
 import json
 import sys
+import threading
 from collections import Counter
 from datetime import timedelta
 from pathlib import Path
@@ -25,6 +26,7 @@ DISCLAIMER = "Operational estimate only. Does not authorize medical discharge."
 
 class ModelManagementService:
     _cache: dict = {}
+    _lock = threading.Lock()
 
     @staticmethod
     def _ensure_ml_path():
@@ -75,24 +77,33 @@ class ModelManagementService:
 
         cls_path = Path(settings.ML_MODELS_DIR) / "delay_risk_classifier.joblib"
         reg_path = Path(settings.ML_MODELS_DIR) / "clearance_time_regressor.joblib"
-        if not cls_path.exists() or not reg_path.exists():
-            cls.train_and_register_models()
+        with cls._lock:
+            if not cls_path.exists() or not reg_path.exists():
+                cls.train_and_register_models()
 
-        cls_mtime = cls_path.stat().st_mtime
-        reg_mtime = reg_path.stat().st_mtime
-        cached = cls._cache.get("models")
-        if cached and cached["cls_mtime"] == cls_mtime and cached["reg_mtime"] == reg_mtime:
-            return cached["cls_model"], cached["reg_model"]
+            cls_mtime = cls_path.stat().st_mtime
+            reg_mtime = reg_path.stat().st_mtime
+            cached = cls._cache.get("models")
+            if cached and cached["cls_mtime"] == cls_mtime and cached["reg_mtime"] == reg_mtime:
+                return cached["cls_model"], cached["reg_model"]
 
-        cls_model = joblib.load(cls_path)
-        reg_model = joblib.load(reg_path)
-        cls._cache["models"] = {
-            "cls_model": cls_model,
-            "reg_model": reg_model,
-            "cls_mtime": cls_mtime,
-            "reg_mtime": reg_mtime,
-        }
-        return cls_model, reg_model
+            # Pre-import polars/narwhals under the lock so concurrent ASGI threads
+            # never observe a partially initialized polars module inside sklearn.
+            try:
+                import narwhals  # noqa: F401
+                import polars  # noqa: F401
+            except Exception:
+                pass
+
+            cls_model = joblib.load(cls_path)
+            reg_model = joblib.load(reg_path)
+            cls._cache["models"] = {
+                "cls_model": cls_model,
+                "reg_model": reg_model,
+                "cls_mtime": cls_mtime,
+                "reg_mtime": reg_mtime,
+            }
+            return cls_model, reg_model
 
     @staticmethod
     def get_evaluation_report() -> dict | None:

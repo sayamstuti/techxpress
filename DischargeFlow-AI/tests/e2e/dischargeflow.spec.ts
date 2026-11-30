@@ -4,6 +4,10 @@ test.describe("DischargeFlow AI End-to-End Journeys", () => {
   test("staff self-registration, dashboard 3D pipeline, command palette, patient & discharge workflow, and logout", async ({
     page,
   }) => {
+    const serverErrors: string[] = [];
+    page.on("response", (res) => {
+      if (res.status() >= 500) serverErrors.push(`${res.status()} ${res.url()}`);
+    });
     const uniqueEmail = `e2e.doc.${Date.now()}@metrogeneral.org`;
 
     // 1. Open /login and switch to Register tab
@@ -79,6 +83,7 @@ test.describe("DischargeFlow AI End-to-End Journeys", () => {
     // 8. Logout
     await page.getByRole("button", { name: "Sign Out" }).click();
     await expect(page.getByText("Welcome back")).toBeVisible();
+    expect(serverErrors).toEqual([]);
   });
 
   test("demo login, all 20 admin/department modules, and responsive mobile layout check", async ({ page }) => {
