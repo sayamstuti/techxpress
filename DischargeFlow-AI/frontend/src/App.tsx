@@ -1,10 +1,10 @@
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useAuthStore } from "@/store/authStore";
 import { AppLayout } from "@/layouts/AppLayout";
+import { LoadingState } from "@/components/ui/Primitives";
 import { LoginPage } from "@/pages/LoginPage";
-import { LandingShowcasePage } from "@/pages/LandingShowcasePage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { PatientsPage } from "@/pages/PatientsPage";
 import { PatientRegisterPage } from "@/pages/PatientRegisterPage";
@@ -17,13 +17,21 @@ import { BillingClearancePage } from "@/pages/BillingClearancePage";
 import { PharmacyClearancePage } from "@/pages/PharmacyClearancePage";
 import { NursingClearancePage } from "@/pages/NursingClearancePage";
 import { TransportPage } from "@/pages/TransportPage";
-import { BedsPage } from "@/pages/BedsPage";
-import { AIAnalyticsPage } from "@/pages/AIAnalyticsPage";
 import { NotificationsPage } from "@/pages/NotificationsPage";
-import { ReportsPage } from "@/pages/ReportsPage";
-import { AuditLogsPage } from "@/pages/AuditLogsPage";
-import { UsersRolesPage } from "@/pages/UsersRolesPage";
-import { SettingsPage } from "@/pages/SettingsPage";
+
+const LandingShowcasePage = lazy(() =>
+  import("@/pages/LandingShowcasePage").then((m) => ({ default: m.LandingShowcasePage }))
+);
+const BedsPage = lazy(() => import("@/pages/BedsPage").then((m) => ({ default: m.BedsPage })));
+const AIAnalyticsPage = lazy(() =>
+  import("@/pages/AIAnalyticsPage").then((m) => ({ default: m.AIAnalyticsPage }))
+);
+const ReportsPage = lazy(() => import("@/pages/ReportsPage").then((m) => ({ default: m.ReportsPage })));
+const AuditLogsPage = lazy(() => import("@/pages/AuditLogsPage").then((m) => ({ default: m.AuditLogsPage })));
+const UsersRolesPage = lazy(() =>
+  import("@/pages/UsersRolesPage").then((m) => ({ default: m.UsersRolesPage }))
+);
+const SettingsPage = lazy(() => import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -46,7 +54,8 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <Routes>
+        <Suspense fallback={<LoadingState message="Loading DischargeFlow Command Module..." />}>
+          <Routes>
           <Route path="/welcome" element={<LandingShowcasePage />} />
           <Route path="/login" element={<LoginPage initialMode="login" />} />
           <Route path="/register" element={<LoginPage initialMode="register" />} />
@@ -79,7 +88,8 @@ export default function App() {
             <Route path="settings" element={<SettingsPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+          </Routes>
+        </Suspense>
       </BrowserRouter>
     </QueryClientProvider>
   );

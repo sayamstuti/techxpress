@@ -106,6 +106,15 @@ export const HOSPITAL_3D_SCENES: SceneSlide[] = [
     metric: "100% Gated",
     metricLabel: "Bed Safety",
   },
+  {
+    id: "billing-rx",
+    image: "/images/billing-pharmacy-3d.jpg",
+    badge: "Revenue & Rx Verification",
+    title: "Billing & Pharmacy Telemetry Stage",
+    subtitle: "Holographic insurance co-pay reconciliation paired with automated medication safety checks.",
+    metric: "Fast Claim",
+    metricLabel: "Atomic Clearance",
+  },
 ];
 
 export function InteractiveSceneStage({
@@ -206,7 +215,7 @@ export function InteractiveSceneStage({
       </div>
 
       {/* Clickable 3D Thumbnail Filmstrip */}
-      <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-9">
         {scenes.map((scene, sIdx) => {
           const active = sIdx === index;
           return (
@@ -311,8 +320,8 @@ export function PlatformShowcaseSection({ onStartAuth }: { onStartAuth?: () => v
           </div>
         </div>
 
-        {/* 8-Scene Photorealistic 3D Lightbox Gallery */}
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        {/* 9-Scene Photorealistic 3D Lightbox Gallery */}
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {HOSPITAL_3D_SCENES.map((scene, idx) => (
             <MotionFadeIn key={scene.id} delay={idx * 0.04}>
               <Tilt3DCard

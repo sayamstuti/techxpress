@@ -94,7 +94,7 @@ export function BillingClearancePage() {
       />
 
       <Glass3DHero
-        imageSrc="/images/dept-command-3d.jpg"
+        imageSrc="/images/billing-pharmacy-3d.jpg"
         imageAlt="Billing Clearance Command Suite"
         badge="Revenue Cycle Telemetry Desk"
         title="Financial Clearance & Insurance Verification"

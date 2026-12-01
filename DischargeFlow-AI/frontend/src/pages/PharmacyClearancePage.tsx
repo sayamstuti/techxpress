@@ -96,7 +96,7 @@ export function PharmacyClearancePage() {
       />
 
       <Glass3DHero
-        imageSrc="/images/ai-brain-medical-3d.jpg"
+        imageSrc="/images/billing-pharmacy-3d.jpg"
         imageAlt="Pharmacy Robotics Telemetry"
         badge="Clinical Pharmacy Verification Hub"
         title="Medication Reconciliation & Rx Dispensing"

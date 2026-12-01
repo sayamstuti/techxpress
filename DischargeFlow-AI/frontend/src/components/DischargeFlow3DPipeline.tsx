@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   Stethoscope,
 } from "lucide-react";
-import { PulseBeacon } from "@/components/ui/MotionPrimitives";
+import { AnimatedProgressBar, PulseBeacon } from "@/components/ui/MotionPrimitives";
 import type { DashboardMetrics } from "@/types";
 
 export function DischargeFlow3DPipeline({ metrics }: { metrics: DashboardMetrics }) {
@@ -131,6 +131,12 @@ export function DischargeFlow3DPipeline({ metrics }: { metrics: DashboardMetrics
                 <div className="mt-2 flex items-baseline justify-between">
                   <span className="text-lg font-bold text-white">{openCount}</span>
                   <span className="text-[11px] text-slate-400">open • {stats?.avg_minutes ?? 0}m avg</span>
+                </div>
+                <div className="mt-2">
+                  <AnimatedProgressBar
+                    pct={stats?.sla_compliance_pct ?? 100}
+                    colorClass={overdue > 0 ? "from-rose-500 to-amber-400" : "from-teal-400 to-emerald-400"}
+                  />
                 </div>
               </motion.button>
             );
