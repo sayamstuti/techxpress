@@ -10,7 +10,11 @@ from apps.core.mixins import HospitalScopedMixin
 
 
 class BedViewSet(HospitalScopedMixin, viewsets.ModelViewSet):
-    queryset = Bed.objects.select_related("hospital", "ward").prefetch_related("admissions__patient").all()
+    queryset = (
+        Bed.objects.select_related("hospital", "ward")
+        .prefetch_related("admissions__patient", "admissions__discharge_case__clearance_tasks")
+        .all()
+    )
     serializer_class = BedSerializer
     permission_classes = [BedPermission]
     filterset_fields = ["hospital", "ward", "bed_type", "status", "is_active"]

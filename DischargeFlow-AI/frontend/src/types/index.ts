@@ -122,6 +122,12 @@ export interface Bed {
     acuity_level?: string;
     attending_doctor?: string | null;
     discharge_case_id?: string | null;
+    discharge_status?: string | null;
+    clinical_hold?: boolean;
+    ai_risk_score?: number | null;
+    ai_estimated_minutes?: number | null;
+    completion_progress?: number;
+    clearances?: Array<{ task_type: string; status: string }>;
   } | null;
 }
 

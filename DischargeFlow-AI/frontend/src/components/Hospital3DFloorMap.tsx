@@ -1,38 +1,110 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   ArrowLeft,
   ArrowRight,
-  BedDouble,
+  BrainCircuit,
   Building2,
   ClipboardCheck,
+  PlusCircle,
+  Search,
+  ShieldAlert,
   Sparkles,
   Stethoscope,
   User,
   Wrench,
 } from "lucide-react";
+import { admissionApi, authApi, patientApi } from "@/services/endpoints";
+import { getApiErrorMessage } from "@/services/api";
+import { useAuthStore } from "@/store/authStore";
 import { Button, Modal, StatusBadge } from "@/components/ui/Primitives";
-import { PulseBeacon, Tilt3DCard } from "@/components/ui/MotionPrimitives";
+import { AnimatedFilterTabs, AnimatedProgressBar, PulseBeacon, Tilt3DCard } from "@/components/ui/MotionPrimitives";
 import { formatDateTime } from "@/utils/format";
 import type { Bed, Ward } from "@/types";
 
 const STATUS_TILE: Record<string, string> = {
   AVAILABLE:
-    "border-teal-400/70 bg-gradient-to-br from-teal-500/20 to-emerald-500/10 text-teal-50 shadow-teal-500/15",
+    "border-teal-400/60 bg-gradient-to-br from-teal-950/80 via-navy-900 to-emerald-950/70 text-teal-50 shadow-teal-500/15",
   OCCUPIED:
-    "border-sky-400/50 bg-gradient-to-br from-navy-800 to-navy-900 text-white shadow-navy-950/50",
+    "border-sky-400/55 bg-gradient-to-br from-navy-900 via-navy-950 to-sky-950/70 text-white shadow-sky-500/15",
   CLEANING:
-    "border-amber-400/70 bg-gradient-to-br from-amber-500/25 to-orange-500/15 text-amber-50 shadow-amber-500/20",
-  RESERVED: "border-indigo-400/60 bg-indigo-500/20 text-indigo-100",
-  MAINTENANCE: "border-slate-500/40 bg-slate-800/80 text-slate-300",
+    "border-amber-400/65 bg-gradient-to-br from-amber-950/70 via-navy-900 to-orange-950/60 text-amber-50 shadow-amber-500/15",
+  RESERVED: "border-indigo-400/60 bg-gradient-to-br from-indigo-950/75 to-navy-900 text-indigo-100",
+  MAINTENANCE: "border-slate-600/50 bg-gradient-to-br from-slate-900 to-navy-950 text-slate-300",
 };
 
 function getWardImage(wardType?: string): string {
   if (wardType === "ICU" || wardType === "STEP_DOWN") return "/images/icu-suite-3d.jpg";
   if (wardType === "SURGICAL") return "/images/surgical-suite-3d.jpg";
   return "/images/ward-bed-3d.jpg";
+}
+
+/**
+ * Compact 3D isometric hospital bed SVG with live status luminescence & animated ECG/sanitation wave.
+ */
+function SmartBed3DGraphic({ status, clinicalHold }: { status: string; clinicalHold?: boolean }) {
+  const accent = clinicalHold
+    ? "#f43f5e"
+    : status === "AVAILABLE"
+      ? "#14b8a6"
+      : status === "OCCUPIED"
+        ? "#38bdf8"
+        : status === "CLEANING"
+          ? "#f59e0b"
+          : "#64748b";
+
+  return (
+    <div className="relative flex h-16 w-full items-center justify-between overflow-hidden rounded-lg border border-white/10 bg-navy-950/70 px-3 py-1.5">
+      <svg viewBox="0 0 120 64" className="h-14 w-24 shrink-0 drop-shadow">
+        {/* Soft 3D under-bed glow pad */}
+        <ellipse cx="60" cy="52" rx="44" ry="8" fill={accent} fillOpacity="0.18" />
+        {/* Isometric bed frame base */}
+        <polygon points="18,38 72,22 104,35 50,51" fill="#0f2544" stroke={accent} strokeOpacity="0.65" strokeWidth="1.2" />
+        {/* Headboard panel */}
+        <polygon points="16,20 34,14 34,34 16,40" fill="#17345f" stroke={accent} strokeWidth="1.3" />
+        {/* Clean mattress cushion */}
+        <polygon points="24,33 70,19 98,31 52,45" fill="#1e3a5f" stroke="#94a3b8" strokeOpacity="0.45" strokeWidth="0.9" />
+        {/* Pillow */}
+        <polygon points="27,29 39,25 46,28 34,32" fill="#e2e8f0" fillOpacity="0.9" />
+        {/* Glowing bedside monitor mast */}
+        <line x1="20" y1="20" x2="20" y2="8" stroke="#64748b" strokeWidth="1.5" />
+        <rect x="13" y="4" width="14" height="9" rx="2" fill="#081426" stroke={accent} strokeWidth="1.2" />
+        <circle cx="20" cy="8.5" r="2" fill={accent} />
+      </svg>
+
+      {/* Right-side live telemetry wave or status readout */}
+      <div className="flex flex-col items-end justify-center text-right">
+        {status === "OCCUPIED" ? (
+          <svg viewBox="0 0 80 28" className="h-7 w-20">
+            <motion.path
+              d="M 2 15 L 18 15 L 24 6 L 30 24 L 36 10 L 42 15 L 56 15 L 62 8 L 67 20 L 72 15 L 78 15"
+              fill="none"
+              stroke={accent}
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              initial={{ pathLength: 0.2, opacity: 0.5 }}
+              animate={{ pathLength: 1, opacity: [0.55, 1, 0.55] }}
+              transition={{ repeat: Infinity, duration: 2.2, ease: "easeInOut" }}
+            />
+          </svg>
+        ) : (
+          <motion.div
+            animate={{ opacity: [0.55, 1, 0.55] }}
+            transition={{ repeat: Infinity, duration: 2.6 }}
+            className="text-[10px] font-bold uppercase tracking-wider"
+            style={{ color: accent }}
+          >
+            {status === "AVAILABLE" ? "Sanitized Ready" : status === "CLEANING" ? "EVS Active" : "Offline Check"}
+          </motion.div>
+        )}
+        <span className="text-[10px] text-slate-400">3D Suite Node</span>
+      </div>
+    </div>
+  );
 }
 
 export function Hospital3DFloorMap({
@@ -47,12 +119,59 @@ export function Hospital3DFloorMap({
   onTransition: (bedId: string, newStatus: string) => Promise<void>;
 }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const user = useAuthStore((s) => s.user);
+  const canAdmit = ["SUPER_ADMIN", "HOSPITAL_ADMIN", "DOCTOR", "NURSE"].includes(user?.role_name || "");
+
   const [selectedWardId, setSelectedWardId] = useState<string | null>(null);
+  const [wardBedFilter, setWardBedFilter] = useState<string>("ALL");
+  const [bedSearch, setBedSearch] = useState("");
   const [selectedBed, setSelectedBed] = useState<Bed | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Quick Admit drawer state inside 3D Available Bed Modal
+  const [admitOpen, setAdmitOpen] = useState(false);
+  const [patientId, setPatientId] = useState("");
+  const [doctorId, setDoctorId] = useState("");
+  const [diagnosis, setDiagnosis] = useState("");
+  const [acuity, setAcuity] = useState("MEDIUM");
+  const [admitError, setAdmitError] = useState<string | null>(null);
+
+  const { data: patients } = useQuery({
+    queryKey: ["patients-all-quick"],
+    queryFn: () => patientApi.list({ page_size: "100" }),
+    enabled: admitOpen,
+  });
+  const { data: doctors } = useQuery({
+    queryKey: ["doctors-quick"],
+    queryFn: () => authApi.staff({ role__name: "DOCTOR" }),
+    enabled: admitOpen,
+  });
+
   const activeWard = wards.find((w) => w.id === selectedWardId) || null;
-  const activeWardBeds = activeWard ? beds.filter((b) => b.ward === activeWard.id) : [];
+  const activeWardBeds = useMemo(
+    () => (activeWard ? beds.filter((b) => b.ward === activeWard.id) : []),
+    [activeWard, beds]
+  );
+
+  const visibleWardBeds = useMemo(() => {
+    const q = bedSearch.trim().toLowerCase();
+    return activeWardBeds.filter((b) => {
+      if (wardBedFilter !== "ALL" && b.status !== wardBedFilter) return false;
+      if (!q) return true;
+      return (
+        b.bed_number.toLowerCase().includes(q) ||
+        (b.current_patient?.name || "").toLowerCase().includes(q) ||
+        (b.current_patient?.mrn || "").toLowerCase().includes(q)
+      );
+    });
+  }, [activeWardBeds, wardBedFilter, bedSearch]);
+
+  const handleSelectBed = (bed: Bed) => {
+    setSelectedBed(bed);
+    setAdmitOpen(false);
+    setAdmitError(null);
+  };
 
   const handleAction = async (status: string) => {
     if (!selectedBed) return;
@@ -64,6 +183,36 @@ export function Hospital3DFloorMap({
       setBusy(false);
     }
   };
+
+  const handleQuickAdmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedBed) return;
+    setBusy(true);
+    setAdmitError(null);
+    try {
+      await admissionApi.create({
+        patient: patientId,
+        ward: selectedBed.ward,
+        bed: selectedBed.id,
+        attending_doctor: doctorId,
+        admission_type: "ELECTIVE",
+        acuity_level: acuity,
+        diagnosis,
+      });
+      queryClient.invalidateQueries({ queryKey: ["beds"] });
+      queryClient.invalidateQueries({ queryKey: ["admissions"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      setAdmitOpen(false);
+      setSelectedBed(null);
+      setDiagnosis("");
+    } catch (err) {
+      setAdmitError(getApiErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const unassignedPatients = (patients?.results || []).filter((p) => !p.active_admission_id);
 
   return (
     <div className="space-y-6">
@@ -106,10 +255,13 @@ export function Hospital3DFloorMap({
                     <Tilt3DCard intensity={7} className="group overflow-hidden border-slate-200/90 bg-navy-950 text-white">
                       <button
                         type="button"
-                        onClick={() => setSelectedWardId(ward.id)}
+                        onClick={() => {
+                          setSelectedWardId(ward.id);
+                          setWardBedFilter("ALL");
+                          setBedSearch("");
+                        }}
                         className="flex h-full w-full flex-col text-left"
                       >
-                        {/* 3D Suite Preview Header */}
                         <div className="relative h-44 w-full overflow-hidden">
                           <img
                             src={getWardImage(ward.ward_type)}
@@ -140,14 +292,8 @@ export function Hospital3DFloorMap({
                           </div>
                         </div>
 
-                        {/* Ward Telemetry Footer */}
                         <div className="space-y-3 bg-navy-950 p-4">
-                          <div className="h-2 w-full overflow-hidden rounded-full bg-navy-800">
-                            <div
-                              className="h-full rounded-full bg-gradient-to-r from-teal-400 to-sky-400 transition-all"
-                              style={{ width: `${occPct}%` }}
-                            />
-                          </div>
+                          <AnimatedProgressBar pct={occPct} />
                           <div className="grid grid-cols-4 gap-2 text-center text-xs">
                             <div className="rounded-lg bg-white/5 p-2">
                               <div className="font-bold text-teal-300">{avail}</div>
@@ -175,7 +321,7 @@ export function Hospital3DFloorMap({
             </div>
           </motion.div>
         ) : (
-          /* LEVEL 2: Selected Ward 3D Bed Bay */
+          /* LEVEL 2: Selected Ward 3D Isometric Bed Bay */
           <motion.div
             key={`ward-bay-${activeWard.id}`}
             initial={{ opacity: 0, scale: 0.98, y: 12 }}
@@ -197,7 +343,7 @@ export function Hospital3DFloorMap({
             />
 
             {/* Ward Header & Quick Switcher */}
-            <div className="relative z-10 mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
+            <div className="relative z-10 mb-5 flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
               <div className="flex items-center gap-3">
                 <button
                   type="button"
@@ -213,7 +359,7 @@ export function Hospital3DFloorMap({
                     <h3 className="text-lg font-extrabold text-white">{activeWard.name}</h3>
                   </div>
                   <p className="text-xs text-slate-300">
-                    Click any bed unit below to inspect its 3D suite, clinical telemetry, and workflow actions.
+                    Click any 3D bed pod to inspect clinical telemetry, clearances, or admit a patient.
                   </p>
                 </div>
               </div>
@@ -223,7 +369,10 @@ export function Hospital3DFloorMap({
                   <button
                     key={w.id}
                     type="button"
-                    onClick={() => setSelectedWardId(w.id)}
+                    onClick={() => {
+                      setSelectedWardId(w.id);
+                      setWardBedFilter("ALL");
+                    }}
                     className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
                       w.id === activeWard.id
                         ? "bg-teal-500 text-white shadow"
@@ -236,54 +385,132 @@ export function Hospital3DFloorMap({
               </div>
             </div>
 
-            {/* 3D Bed Bay Pods */}
-            <div className="relative z-10 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4" style={{ perspective: 1100 }}>
-              {activeWardBeds.map((bed, bIdx) => (
-                <motion.button
-                  key={bed.id}
-                  type="button"
-                  initial={{ opacity: 0, y: 14, rotateX: 8 }}
-                  animate={{ opacity: 1, y: 0, rotateX: 0 }}
-                  transition={{ delay: bIdx * 0.04 }}
-                  whileHover={{ y: -6, scale: 1.03, rotateX: -3 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={() => setSelectedBed(bed)}
-                  className={`group relative flex flex-col justify-between rounded-xl border p-4 text-left shadow-xl backdrop-blur-md transition ${
-                    STATUS_TILE[bed.status] || STATUS_TILE.MAINTENANCE
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <BedDouble className="h-4 w-4 text-teal-300" />
-                      <span className="font-mono text-sm font-extrabold">{bed.bed_number}</span>
+            {/* Interactive Ward Bay Filter & Search Toolbar */}
+            <div className="relative z-10 mb-5 flex flex-wrap items-center justify-between gap-3">
+              <AnimatedFilterTabs
+                layoutId="ward-bay-filter"
+                active={wardBedFilter}
+                onChange={setWardBedFilter}
+                tabs={[
+                  { id: "ALL", label: "All Pods", count: activeWardBeds.length },
+                  { id: "OCCUPIED", label: "Occupied", count: activeWardBeds.filter((b) => b.status === "OCCUPIED").length },
+                  { id: "AVAILABLE", label: "Available", count: activeWardBeds.filter((b) => b.status === "AVAILABLE").length },
+                  { id: "CLEANING", label: "Cleaning", count: activeWardBeds.filter((b) => b.status === "CLEANING").length },
+                  { id: "MAINTENANCE", label: "Maint.", count: activeWardBeds.filter((b) => b.status === "MAINTENANCE").length },
+                ]}
+              />
+
+              <div className="relative min-w-[200px]">
+                <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                <input
+                  value={bedSearch}
+                  onChange={(e) => setBedSearch(e.target.value)}
+                  placeholder="Search bed #, patient, MRN..."
+                  className="w-full rounded-xl border border-white/15 bg-white/10 py-1.5 pl-8 pr-3 text-xs text-white placeholder-slate-400 backdrop-blur focus:border-teal-400 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {/* 3D Smart Bed Bay Pods */}
+            <div className="relative z-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" style={{ perspective: 1200 }}>
+              {visibleWardBeds.map((bed, bIdx) => {
+                const cp = bed.current_patient;
+                const progress = cp?.completion_progress ?? 0;
+                return (
+                  <motion.button
+                    key={bed.id}
+                    type="button"
+                    initial={{ opacity: 0, y: 14, rotateX: 8 }}
+                    animate={{ opacity: 1, y: 0, rotateX: 0 }}
+                    transition={{ delay: bIdx * 0.04 }}
+                    whileHover={{ y: -6, scale: 1.025, rotateX: -2 }}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={() => handleSelectBed(bed)}
+                    className={`group relative flex flex-col justify-between gap-3 rounded-xl border p-4 text-left shadow-xl backdrop-blur-md transition ${
+                      STATUS_TILE[bed.status] || STATUS_TILE.MAINTENANCE
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <PulseBeacon
+                          color={
+                            cp?.clinical_hold
+                              ? "rose"
+                              : bed.status === "AVAILABLE"
+                                ? "emerald"
+                                : bed.status === "CLEANING"
+                                  ? "amber"
+                                  : "teal"
+                          }
+                        />
+                        <span className="font-mono text-sm font-extrabold">{bed.bed_number}</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        {cp?.clinical_hold && (
+                          <span className="rounded bg-rose-500 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
+                            HOLD
+                          </span>
+                        )}
+                        <span className="rounded-full bg-black/30 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
+                          {bed.status}
+                        </span>
+                      </div>
                     </div>
-                    <span className="rounded-full bg-black/25 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">
-                      {bed.status}
-                    </span>
-                  </div>
 
-                  <div className="my-3 rounded-lg bg-black/20 p-2.5">
-                    {bed.current_patient ? (
-                      <>
-                        <div className="truncate text-xs font-bold text-white">{bed.current_patient.name}</div>
-                        <div className="mt-0.5 truncate text-[11px] text-teal-200">
-                          {bed.current_patient.mrn} • {bed.current_patient.diagnosis || bed.current_patient.admission_status}
+                    {/* 3D Isometric Bed SVG Preview */}
+                    <SmartBed3DGraphic status={bed.status} clinicalHold={cp?.clinical_hold} />
+
+                    {cp ? (
+                      <div className="space-y-2 rounded-lg border border-white/10 bg-black/25 p-2.5">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="truncate text-xs font-bold text-white">{cp.name}</span>
+                          {cp.ai_risk_score !== null && cp.ai_risk_score !== undefined && (
+                            <span className="shrink-0 rounded bg-teal-500/25 px-1.5 py-0.5 text-[10px] font-bold text-teal-200">
+                              AI {cp.ai_risk_score}%
+                            </span>
+                          )}
                         </div>
-                      </>
+                        <div className="truncate text-[11px] text-slate-300">
+                          {cp.mrn} • {cp.diagnosis || cp.admission_status}
+                        </div>
+                        {cp.discharge_case_id ? (
+                          <div className="space-y-1 pt-0.5">
+                            <div className="flex justify-between text-[10px] text-teal-200">
+                              <span>Discharge Readiness</span>
+                              <span className="font-bold">{progress}%</span>
+                            </div>
+                            <AnimatedProgressBar
+                              pct={progress}
+                              colorClass={cp.clinical_hold ? "from-rose-500 to-amber-500" : "from-teal-400 to-emerald-400"}
+                            />
+                          </div>
+                        ) : (
+                          <div className="text-[10px] text-sky-300">
+                            {cp.attending_doctor ? `Dr. ${cp.attending_doctor}` : "Active Inpatient"} • Acuity {cp.acuity_level}
+                          </div>
+                        )}
+                      </div>
                     ) : (
-                      <div className="text-xs text-slate-300">Ready for admission • {bed.bed_type}</div>
+                      <div className="space-y-1 rounded-lg border border-white/10 bg-black/20 p-2.5">
+                        <div className="text-xs font-semibold text-white">
+                          {bed.status === "AVAILABLE" ? "Ready for Admission" : bed.status === "CLEANING" ? "EVS Sanitization" : "Engineering Check"}
+                        </div>
+                        <div className="text-[11px] text-slate-300">
+                          {bed.bed_type} Suite • {bed.last_cleaned_at ? `Cleaned ${formatDateTime(bed.last_cleaned_at)}` : "Active Telemetry"}
+                        </div>
+                      </div>
                     )}
-                  </div>
 
-                  <div className="flex items-center justify-between text-[11px] text-teal-200/85">
-                    <span className="inline-flex items-center gap-1">
-                      <Activity className="h-3 w-3" />
-                      {bed.bed_type}
-                    </span>
-                    <span className="font-semibold group-hover:underline">Inspect 3D Suite →</span>
-                  </div>
-                </motion.button>
-              ))}
+                    <div className="flex items-center justify-between text-[11px] text-teal-200/90">
+                      <span className="inline-flex items-center gap-1">
+                        <Activity className="h-3 w-3" />
+                        {bed.bed_type}
+                      </span>
+                      <span className="font-semibold group-hover:underline">Inspect 3D Suite →</span>
+                    </div>
+                  </motion.button>
+                );
+              })}
             </div>
           </motion.div>
         )}
@@ -298,7 +525,6 @@ export function Hospital3DFloorMap({
       >
         {selectedBed && (
           <div className="space-y-5">
-            {/* Realistic 3D Suite Image with Live HUD Overlay */}
             <div className="relative h-56 overflow-hidden rounded-xl border border-slate-200 bg-navy-950">
               <motion.img
                 src={getWardImage(selectedBed.ward_type)}
@@ -314,6 +540,12 @@ export function Hospital3DFloorMap({
                   {selectedBed.bed_number}
                 </span>
                 <StatusBadge status={selectedBed.status} />
+                {selectedBed.current_patient?.clinical_hold && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                    <ShieldAlert className="h-3 w-3" />
+                    Clinical Hold
+                  </span>
+                )}
               </div>
               <div className="absolute bottom-4 left-4 right-4 flex flex-wrap items-end justify-between gap-2 text-white">
                 <div>
@@ -331,17 +563,30 @@ export function Hospital3DFloorMap({
               </div>
             </div>
 
-            {/* Clinical & Workflow Context */}
+            {/* Clinical, Discharge Clearances & Workflow Context */}
             {selectedBed.current_patient ? (
-              <div className="rounded-xl border border-navy-100 bg-navy-50/60 p-4">
+              <div className="space-y-4 rounded-xl border border-navy-100 bg-navy-50/60 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs font-bold uppercase text-navy-800">
                     <User className="h-4 w-4 text-teal-600" />
                     Active Inpatient Encounter
                   </div>
-                  <StatusBadge status={selectedBed.current_patient.acuity_level || "MEDIUM"} />
+                  <div className="flex items-center gap-2">
+                    {selectedBed.current_patient.ai_risk_score !== null &&
+                      selectedBed.current_patient.ai_risk_score !== undefined && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-navy-900 px-2.5 py-0.5 text-[11px] font-bold text-teal-300">
+                          <BrainCircuit className="h-3 w-3" />
+                          AI Risk {selectedBed.current_patient.ai_risk_score}%
+                          {selectedBed.current_patient.ai_estimated_minutes
+                            ? ` (~${selectedBed.current_patient.ai_estimated_minutes}m)`
+                            : ""}
+                        </span>
+                      )}
+                    <StatusBadge status={selectedBed.current_patient.acuity_level || "MEDIUM"} />
+                  </div>
                 </div>
-                <div className="mt-3 grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+
+                <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
                   <div>
                     <div className="text-slate-500">Patient / MRN</div>
                     <div className="font-bold text-navy-900">
@@ -361,7 +606,25 @@ export function Hospital3DFloorMap({
                     </div>
                   </div>
                 </div>
-                <div className="mt-4 flex flex-wrap gap-2.5">
+
+                {selectedBed.current_patient.clearances && selectedBed.current_patient.clearances.length > 0 && (
+                  <div className="space-y-2 border-t border-navy-100 pt-3">
+                    <div className="flex items-center justify-between text-xs font-semibold text-navy-800">
+                      <span>Parallel Department Clearances</span>
+                      <span>{selectedBed.current_patient.completion_progress}% Complete</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {selectedBed.current_patient.clearances.map((c) => (
+                        <div key={c.task_type} className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px]">
+                          <span className="font-semibold text-navy-900">{c.task_type}</span>
+                          <StatusBadge status={c.status} />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-2.5">
                   <Button
                     size="sm"
                     variant="outline"
@@ -387,15 +650,88 @@ export function Hospital3DFloorMap({
                 </div>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <div className="text-xs text-slate-600">
-                  This smart suite has no active inpatient assigned. You can admit a patient directly or update room readiness.
+              <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-xs text-slate-600">
+                    This smart suite is unoccupied. Admit an eligible patient directly into {selectedBed.bed_number} or update readiness.
+                  </div>
+                  {selectedBed.status === "AVAILABLE" && canAdmit && (
+                    <Button size="sm" onClick={() => setAdmitOpen((v) => !v)}>
+                      <PlusCircle className="h-3.5 w-3.5" />
+                      {admitOpen ? "Hide Quick Admit" : "Quick Admit to Bed"}
+                    </Button>
+                  )}
                 </div>
-                {selectedBed.status === "AVAILABLE" && (
-                  <Button size="sm" onClick={() => navigate("/admissions")}>
-                    <Stethoscope className="h-3.5 w-3.5" />
-                    Admit Patient to Bed
-                  </Button>
+
+                {admitOpen && (
+                  <form onSubmit={handleQuickAdmit} className="space-y-3 rounded-xl border border-teal-200 bg-white p-4">
+                    {admitError && <div className="rounded bg-rose-50 p-2.5 text-xs text-rose-700">{admitError}</div>}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-slate-600">Patient *</label>
+                        <select
+                          required
+                          value={patientId}
+                          onChange={(e) => setPatientId(e.target.value)}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                        >
+                          <option value="">Select unassigned patient...</option>
+                          {unassignedPatients.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.mrn} — {p.full_name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-slate-600">Attending Physician *</label>
+                        <select
+                          required
+                          value={doctorId}
+                          onChange={(e) => setDoctorId(e.target.value)}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                        >
+                          <option value="">Select doctor...</option>
+                          {(doctors || []).map((d) => (
+                            <option key={d.id} value={d.id}>
+                              Dr. {d.full_name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-slate-600">Primary Diagnosis *</label>
+                        <input
+                          required
+                          value={diagnosis}
+                          onChange={(e) => setDiagnosis(e.target.value)}
+                          placeholder="e.g., Post-Op Observation"
+                          className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold text-slate-600">Acuity Level</label>
+                        <select
+                          value={acuity}
+                          onChange={(e) => setAcuity(e.target.value)}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                        >
+                          <option value="LOW">Low</option>
+                          <option value="MEDIUM">Medium</option>
+                          <option value="HIGH">High</option>
+                          <option value="CRITICAL">Critical</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <Button type="button" size="sm" variant="outline" onClick={() => setAdmitOpen(false)}>
+                        Cancel
+                      </Button>
+                      <Button type="submit" size="sm" loading={busy}>
+                        Confirm Admission into {selectedBed.bed_number}
+                      </Button>
+                    </div>
+                  </form>
                 )}
               </div>
             )}

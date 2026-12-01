@@ -17,6 +17,7 @@ export default defineConfig({
           "vendor-query": ["@tanstack/react-query", "axios", "zustand"],
           "vendor-charts": ["recharts"],
           "vendor-motion": ["framer-motion", "lucide-react"],
+          "vendor-forms": ["react-hook-form", "@hookform/resolvers", "zod"],
         },
       },
     },

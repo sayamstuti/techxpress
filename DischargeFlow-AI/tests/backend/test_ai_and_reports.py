@@ -150,6 +150,14 @@ def test_ai_prediction_shap_analytics_and_reports(hospital_fixture):
     assert claim_res.status_code == 200
     assert claim_res.data["status"] == "IN_PROGRESS"
 
+    # Enriched 3D bed telemetry includes discharge clearances & AI score
+    beds_res = doc_c.get("/api/v1/beds/")
+    assert beds_res.status_code == 200
+    occ_bed = next(b for b in beds_res.data["results"] if b["id"] == str(hospital_fixture["bed1"].id))
+    assert occ_bed["current_patient"]["discharge_case_id"] == dc_id
+    assert occ_bed["current_patient"]["clinical_hold"] is True
+    assert len(occ_bed["current_patient"]["clearances"]) == 4
+
     csv_res = admin_c.get("/api/v1/reports/export/discharges.csv")
     assert csv_res.status_code == 200
     assert "Case Number" in csv_res.content.decode("utf-8")

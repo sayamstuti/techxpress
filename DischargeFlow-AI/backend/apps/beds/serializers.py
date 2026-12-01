@@ -28,6 +28,15 @@ class BedSerializer(serializers.ModelSerializer):
         if not adm:
             return None
         dc = getattr(adm, "discharge_case", None)
+        clearances = []
+        completion_progress = 0
+        if dc:
+            tasks = list(dc.clearance_tasks.all())
+            clearances = [{"task_type": t.task_type, "status": t.status} for t in tasks]
+            if tasks:
+                completed = sum(1 for t in tasks if t.status == "COMPLETED")
+                completion_progress = round((completed / len(tasks)) * 100)
+
         return {
             "admission_id": str(adm.id),
             "admission_number": adm.admission_number,
@@ -39,4 +48,10 @@ class BedSerializer(serializers.ModelSerializer):
             "acuity_level": adm.acuity_level,
             "attending_doctor": adm.attending_doctor.full_name if adm.attending_doctor else None,
             "discharge_case_id": str(dc.id) if dc else None,
+            "discharge_status": dc.status if dc else None,
+            "clinical_hold": dc.clinical_hold if dc else False,
+            "ai_risk_score": dc.ai_risk_score if dc else None,
+            "ai_estimated_minutes": dc.ai_estimated_minutes if dc else None,
+            "completion_progress": completion_progress,
+            "clearances": clearances,
         }
