@@ -8,6 +8,7 @@ import { ArrowLeft } from "lucide-react";
 import { patientApi } from "@/services/endpoints";
 import { getApiErrorMessage } from "@/services/api";
 import { Button, Card, CardHeader, PageHeader } from "@/components/ui/Primitives";
+import { Glass3DHero } from "@/components/ui/MotionPrimitives";
 
 const schema = z.object({
   first_name: z.string().min(1, "First name is required"),
@@ -64,6 +65,14 @@ export function PatientRegisterPage() {
             Back to Patients
           </Button>
         }
+      />
+
+      <Glass3DHero
+        imageSrc="/images/surgical-suite-3d.jpg"
+        imageAlt="Automated Patient Intake"
+        badge="Hospital EHR Onboarding"
+        title="Rapid Clinical Intake & Auto-MRN Assignment"
+        description="Capture verified demographics, allergies, chronic conditions, and payer insurance prior to inpatient bed placement."
       />
 
       <Card className="max-w-4xl">

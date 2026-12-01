@@ -5,12 +5,12 @@
 DischargeFlow AI is a full-stack hospital discharge orchestration platform built with **Django 5**, **Django REST Framework**, **SimpleJWT**, **Django Channels**, **Celery**, **PostgreSQL**, **Redis**, **React 19 + TypeScript + Vite**, **Tailwind CSS**, and **Scikit-learn / XGBoost / SHAP / PM4Py**.
 
 ## Key Capabilities
-- **10-Step Transaction-Safe Discharge Workflow Engine**: Doctor medical-ready authorization (`select_for_update()` + `transaction.atomic()`), automatic creation of parallel clearances (Billing, Pharmacy, Nursing, Transport), SLA tracking, overdue escalation, physician clinical holds, physical departure gating, and post-departure bed release.
+- **10-Step Transaction-Safe Discharge Workflow Engine**: Doctor medical-ready authorization (`select_for_update()` + `transaction.atomic()`), automatic creation of parallel clearances (Billing, Pharmacy, Nursing, Transport), self-claim queues (`/api/v1/clearances/{id}/claim/`), overdue escalation (`/api/v1/clearances/bulk-escalate/`), physician clinical holds, chronological case timelines (`/api/v1/discharges/{id}/timeline/`), physical departure gating, and post-departure bed release.
 - **Strict Clinical Safety Rule**: Automated workflows, admin actions, and AI risk scores **never** override an active physician clinical hold or bypass medical-ready authorization.
 - **Role-Based Access Control (8 Roles)** + **Hospital-Level Data Isolation**: Enforced in backend DRF permissions and querysets (`SUPER_ADMIN`, `HOSPITAL_ADMIN`, `DOCTOR`, `BILLING_STAFF`, `PHARMACIST`, `NURSE`, `TRANSPORT_STAFF`, `AUDITOR`).
-- **Real-Time Synchronization**: Django Channels WebSockets (`/ws/hospital-updates/`) + Celery scheduled SLA reminders & overdue alerts.
-- **Explainable AI & Process Mining**: Time-aware 80/20 split ML pipeline comparing Logistic/Ridge baselines vs Random Forest vs XGBoost, SHAP feature attributions, PM4Py Directly-Follows Graph discovery, and bed turnover forecasting.
-- **Audit Trails & Reporting**: Immutable audit logs, CSV discharge reports, and ReportLab executive PDF exports.
+- **3D Glassmorphic Command & Digital Twin UI**: Interactive 3D Ward & Bed Floor Map, 3D Orb Pipeline Tracker, Shift Operational Readiness Briefing modal (`/api/v1/analytics/shift-handoff/`), and Framer Motion `Glass3DHero` telemetry surfaces across all 20 clinical & operational modules.
+- **Explainable AI, Batch Triage & What-If Simulation**: Time-aware 80/20 split ML pipeline comparing Logistic/Ridge baselines vs Random Forest vs XGBoost, SHAP feature attributions (`/api/ai/predict-delay/`), bottleneck ranking (`/api/ai/bottlenecks/`), completion estimates (`/api/ai/estimated-completion/`), recommendations (`/api/ai/recommendations/`), hospital-wide Batch AI Triage (`/api/ai/batch-triage/`), What-If Capacity Simulator (`/api/ai/simulate/`), and PM4Py/DFG process mining.
+- **Real-Time Synchronization & Reporting**: Django Channels WebSockets (`/ws/hospital-updates/`), Celery SLA reminders, immutable HIPAA audit logs, CSV discharge reports, and ReportLab executive PDF exports.
 
 ## Project Structure
 ```

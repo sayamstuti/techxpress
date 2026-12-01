@@ -28,7 +28,7 @@ import {
 } from "recharts";
 import { analyticsApi } from "@/services/endpoints";
 import { Button, Card, CardHeader, LoadingState, PageHeader, StatusBadge } from "@/components/ui/Primitives";
-import { AnimatedCounter, MotionFadeIn, PulseBeacon, Tilt3DCard } from "@/components/ui/MotionPrimitives";
+import { AnimatedCounter, AnimatedProgressBar, MotionFadeIn, PulseBeacon, Tilt3DCard } from "@/components/ui/MotionPrimitives";
 import { DischargeFlow3DPipeline } from "@/components/DischargeFlow3DPipeline";
 import { ShiftHandoff3DModal } from "@/components/ShiftHandoff3DModal";
 import { formatDateTime } from "@/utils/format";
@@ -226,9 +226,10 @@ export function DashboardPage() {
             />
             <div className="grid grid-cols-1 gap-3 p-4 md:grid-cols-3">
               {aiRecs.recommendations.slice(0, 3).map((rec: any, idx: number) => (
-                <div
+                <Tilt3DCard
                   key={idx}
-                  className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-3.5"
+                  intensity={5}
+                  className="flex flex-col justify-between bg-slate-50/70 p-3.5"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
@@ -245,7 +246,7 @@ export function DashboardPage() {
                   >
                     Take Action →
                   </button>
-                </div>
+                </Tilt3DCard>
               ))}
             </div>
           </Card>
@@ -313,23 +314,42 @@ export function DashboardPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {department_clearance_status.map((dept) => (
-                  <tr key={dept.task_type} className="hover:bg-slate-50/70">
-                    <td className="px-5 py-3 font-medium text-navy-900">{dept.label}</td>
-                    <td className="px-4 py-3">{dept.pending}</td>
-                    <td className="px-4 py-3">{dept.in_progress}</td>
-                    <td className="px-4 py-3">
-                      {dept.overdue > 0 ? (
-                        <StatusBadge status="OVERDUE" label={`${dept.overdue} Overdue`} />
-                      ) : (
-                        <span className="text-slate-400">0</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 font-medium text-emerald-700">{dept.completed}</td>
-                    <td className="px-4 py-3 text-slate-600">{dept.avg_minutes}m</td>
-                    <td className="px-4 py-3 font-semibold text-teal-700">{dept.sla_compliance_pct}%</td>
-                  </tr>
-                ))}
+                {department_clearance_status.map((dept) => {
+                  const deptRouteMap: Record<string, string> = {
+                    BILLING: "/clearances/billing",
+                    PHARMACY: "/clearances/pharmacy",
+                    NURSING: "/clearances/nursing",
+                    TRANSPORT: "/clearances/transport",
+                  };
+                  return (
+                    <tr
+                      key={dept.task_type}
+                      onClick={() => navigate(deptRouteMap[dept.task_type] || "/departments")}
+                      className="cursor-pointer transition-colors hover:bg-teal-50/50"
+                    >
+                      <td className="px-5 py-3 font-medium text-navy-900">{dept.label}</td>
+                      <td className="px-4 py-3">{dept.pending}</td>
+                      <td className="px-4 py-3">{dept.in_progress}</td>
+                      <td className="px-4 py-3">
+                        {dept.overdue > 0 ? (
+                          <StatusBadge status="OVERDUE" label={`${dept.overdue} Overdue`} />
+                        ) : (
+                          <span className="text-slate-400">0</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 font-medium text-emerald-700">{dept.completed}</td>
+                      <td className="px-4 py-3 text-slate-600">{dept.avg_minutes}m</td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                          <div className="w-16">
+                            <AnimatedProgressBar pct={dept.sla_compliance_pct} />
+                          </div>
+                          <span className="font-semibold text-teal-700">{dept.sla_compliance_pct}%</span>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
