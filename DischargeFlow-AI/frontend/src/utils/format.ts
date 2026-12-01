@@ -28,3 +28,9 @@ export function formatMinutes(mins: number | null | undefined): string {
   const m = Math.round(mins % 60);
   return `${h}h ${m}m`;
 }
+
+export function matchesSearchQuery(query: string, fields: Array<string | null | undefined>): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return fields.some((f) => Boolean(f && f.toLowerCase().includes(q)));
+}

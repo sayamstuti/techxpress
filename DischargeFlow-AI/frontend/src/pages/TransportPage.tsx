@@ -5,9 +5,9 @@ import { Ambulance, CheckCircle2, Hand } from "lucide-react";
 import { clearanceApi } from "@/services/endpoints";
 import { getApiErrorMessage } from "@/services/api";
 import { useAuthStore } from "@/store/authStore";
-import { Button, Card, EmptyState, LoadingState, Modal, PageHeader, StatusBadge } from "@/components/ui/Primitives";
+import { Button, Card, EmptyState, LoadingState, Modal, PageHeader, SearchInput, StatusBadge } from "@/components/ui/Primitives";
 import { AnimatedFilterTabs, Glass3DHero } from "@/components/ui/MotionPrimitives";
-import { formatDateTime } from "@/utils/format";
+import { formatDateTime, matchesSearchQuery } from "@/utils/format";
 import type { TransportRequest } from "@/types";
 
 export function TransportPage() {
@@ -17,6 +17,8 @@ export function TransportPage() {
   const canEdit = ["SUPER_ADMIN", "TRANSPORT_STAFF"].includes(user?.role_name || "");
 
   const [statusTab, setStatusTab] = useState("ALL");
+  const [search, setSearch] = useState("");
+  const [actionError, setActionError] = useState<string | null>(null);
   const [selected, setSelected] = useState<TransportRequest | null>(null);
   const [mode, setMode] = useState("WHEELCHAIR");
   const [status, setStatus] = useState("COMPLETED");
@@ -32,8 +34,13 @@ export function TransportPage() {
 
   const rows = data?.results || [];
   const filteredRows = useMemo(
-    () => (statusTab === "ALL" ? rows : rows.filter((r) => r.status === statusTab)),
-    [rows, statusTab]
+    () =>
+      rows.filter(
+        (r) =>
+          (statusTab === "ALL" || r.status === statusTab) &&
+          matchesSearchQuery(search, [r.patient_name, r.patient_mrn, r.case_number, r.destination, r.pickup_location])
+      ),
+    [rows, statusTab, search]
   );
   const stats = useMemo(
     () => ({
@@ -46,18 +53,28 @@ export function TransportPage() {
   );
 
   const handleClaim = async (taskId: string) => {
-    await clearanceApi.claim(taskId);
-    queryClient.invalidateQueries({ queryKey: ["transport"] });
-    queryClient.invalidateQueries({ queryKey: ["discharges"] });
-    queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    setActionError(null);
+    try {
+      await clearanceApi.claim(taskId);
+      queryClient.invalidateQueries({ queryKey: ["transport"] });
+      queryClient.invalidateQueries({ queryKey: ["discharges"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    } catch (err) {
+      setActionError(getApiErrorMessage(err));
+    }
   };
 
   const handleQuickComplete = async (id: string) => {
-    await clearanceApi.completeTransport(id);
-    queryClient.invalidateQueries({ queryKey: ["transport"] });
-    queryClient.invalidateQueries({ queryKey: ["discharges"] });
-    queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-    queryClient.invalidateQueries({ queryKey: ["ai"] });
+    setActionError(null);
+    try {
+      await clearanceApi.completeTransport(id);
+      queryClient.invalidateQueries({ queryKey: ["transport"] });
+      queryClient.invalidateQueries({ queryKey: ["discharges"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["ai"] });
+    } catch (err) {
+      setActionError(getApiErrorMessage(err));
+    }
   };
 
   const openModal = (rec: TransportRequest) => {
@@ -113,18 +130,32 @@ export function TransportPage() {
         ]}
       />
 
-      <AnimatedFilterTabs
-        layoutId="transport-filter"
-        active={statusTab}
-        onChange={setStatusTab}
-        tabs={[
-          { id: "ALL", label: "All Dispatches", count: rows.length },
-          { id: "REQUESTED", label: "Requested", count: stats.requested },
-          { id: "DISPATCHED", label: "Dispatched", count: rows.filter((r) => r.status === "DISPATCHED").length },
-          { id: "IN_TRANSIT", label: "In Transit", count: rows.filter((r) => r.status === "IN_TRANSIT").length },
-          { id: "COMPLETED", label: "Completed", count: stats.completed },
-        ]}
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <AnimatedFilterTabs
+          layoutId="transport-filter"
+          active={statusTab}
+          onChange={setStatusTab}
+          tabs={[
+            { id: "ALL", label: "All Dispatches", count: rows.length },
+            { id: "REQUESTED", label: "Requested", count: stats.requested },
+            { id: "DISPATCHED", label: "Dispatched", count: rows.filter((r) => r.status === "DISPATCHED").length },
+            { id: "IN_TRANSIT", label: "In Transit", count: rows.filter((r) => r.status === "IN_TRANSIT").length },
+            { id: "COMPLETED", label: "Completed", count: stats.completed },
+          ]}
+        />
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Filter patient, MRN, case #, bay..."
+          className="w-64"
+        />
+      </div>
+
+      {actionError && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          {actionError}
+        </div>
+      )}
 
       <Card>
         {isLoading ? (

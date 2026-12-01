@@ -1,13 +1,28 @@
 import React, { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Bell, CheckCheck } from "lucide-react";
+import { ArrowRight, Bell, CheckCheck } from "lucide-react";
 import { notificationApi } from "@/services/endpoints";
 import { Button, Card, EmptyState, LoadingState, PageHeader, StatusBadge } from "@/components/ui/Primitives";
 import { AnimatedFilterTabs, Glass3DHero } from "@/components/ui/MotionPrimitives";
 import { formatDateTime } from "@/utils/format";
+import type { NotificationItem } from "@/types";
+
+function resolveNotificationRoute(n: NotificationItem): string | null {
+  const model = (n.related_model || "").toLowerCase();
+  if (model === "dischargecase" && n.related_id) return `/discharges/${n.related_id}`;
+  if (model === "patient" && n.related_id) return `/patients/${n.related_id}`;
+  if (model === "clearancetask" || model === "department") return "/departments";
+  if (model === "admission") return "/admissions";
+  if (model === "bed") return "/beds";
+  if (n.notification_type.includes("CLEARANCE")) return "/departments";
+  if (n.notification_type.includes("DISCHARGE") || n.notification_type.includes("HOLD")) return "/discharges";
+  return null;
+}
 
 export function NotificationsPage() {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [filterTab, setFilterTab] = useState("ALL");
   const { data, isLoading } = useQuery({
@@ -109,11 +124,30 @@ export function NotificationsPage() {
                     </p>
                   </div>
                 </div>
-                {!n.is_read && (
-                  <Button size="sm" variant="outline" onClick={() => handleMarkRead(n.id)}>
-                    Mark Read
-                  </Button>
-                )}
+                <div className="flex items-center gap-2">
+                  {(() => {
+                    const targetRoute = resolveNotificationRoute(n);
+                    if (!targetRoute) return null;
+                    return (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          if (!n.is_read) handleMarkRead(n.id);
+                          navigate(targetRoute);
+                        }}
+                      >
+                        Inspect Record
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Button>
+                    );
+                  })()}
+                  {!n.is_read && (
+                    <Button size="sm" variant="outline" onClick={() => handleMarkRead(n.id)}>
+                      Mark Read
+                    </Button>
+                  )}
+                </div>
               </motion.div>
             ))}
           </div>

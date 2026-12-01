@@ -5,9 +5,9 @@ import { CheckCircle2, CreditCard, Hand } from "lucide-react";
 import { clearanceApi } from "@/services/endpoints";
 import { getApiErrorMessage } from "@/services/api";
 import { useAuthStore } from "@/store/authStore";
-import { Button, Card, EmptyState, LoadingState, Modal, PageHeader, StatusBadge } from "@/components/ui/Primitives";
+import { Button, Card, EmptyState, LoadingState, Modal, PageHeader, SearchInput, StatusBadge } from "@/components/ui/Primitives";
 import { AnimatedFilterTabs, Glass3DHero, Tilt3DCard } from "@/components/ui/MotionPrimitives";
-import { formatDateTime } from "@/utils/format";
+import { formatDateTime, matchesSearchQuery } from "@/utils/format";
 import type { BillingRecord } from "@/types";
 
 export function BillingClearancePage() {
@@ -17,6 +17,8 @@ export function BillingClearancePage() {
   const canEdit = ["SUPER_ADMIN", "BILLING_STAFF"].includes(user?.role_name || "");
 
   const [statusTab, setStatusTab] = useState("ALL");
+  const [search, setSearch] = useState("");
+  const [actionError, setActionError] = useState<string | null>(null);
   const [selected, setSelected] = useState<BillingRecord | null>(null);
   const [totalAmount, setTotalAmount] = useState("");
   const [insuranceCovered, setInsuranceCovered] = useState("");
@@ -33,8 +35,13 @@ export function BillingClearancePage() {
 
   const rows = data?.results || [];
   const filteredRows = useMemo(
-    () => (statusTab === "ALL" ? rows : rows.filter((r) => r.task_status === statusTab)),
-    [rows, statusTab]
+    () =>
+      rows.filter(
+        (r) =>
+          (statusTab === "ALL" || r.task_status === statusTab) &&
+          matchesSearchQuery(search, [r.patient_name, r.patient_mrn, r.case_number, r.invoice_number])
+      ),
+    [rows, statusTab, search]
   );
 
   const stats = useMemo(() => {
@@ -46,18 +53,28 @@ export function BillingClearancePage() {
   }, [rows]);
 
   const handleClaim = async (taskId: string) => {
-    await clearanceApi.claim(taskId);
-    queryClient.invalidateQueries({ queryKey: ["billing"] });
-    queryClient.invalidateQueries({ queryKey: ["discharges"] });
-    queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    setActionError(null);
+    try {
+      await clearanceApi.claim(taskId);
+      queryClient.invalidateQueries({ queryKey: ["billing"] });
+      queryClient.invalidateQueries({ queryKey: ["discharges"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    } catch (err) {
+      setActionError(getApiErrorMessage(err));
+    }
   };
 
   const handleQuickClear = async (id: string) => {
-    await clearanceApi.clearBilling(id);
-    queryClient.invalidateQueries({ queryKey: ["billing"] });
-    queryClient.invalidateQueries({ queryKey: ["discharges"] });
-    queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-    queryClient.invalidateQueries({ queryKey: ["ai"] });
+    setActionError(null);
+    try {
+      await clearanceApi.clearBilling(id);
+      queryClient.invalidateQueries({ queryKey: ["billing"] });
+      queryClient.invalidateQueries({ queryKey: ["discharges"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["ai"] });
+    } catch (err) {
+      setActionError(getApiErrorMessage(err));
+    }
   };
 
   const openModal = (rec: BillingRecord) => {
@@ -128,11 +145,25 @@ export function BillingClearancePage() {
             { id: "COMPLETED", label: "Completed", count: stats.completed },
           ]}
         />
-        <Tilt3DCard className="px-4 py-2 text-xs">
-          <span className="text-slate-500">Gross Billed Volume: </span>
-          <span className="font-extrabold text-navy-900">${stats.totalVal.toLocaleString()}</span>
-        </Tilt3DCard>
+        <div className="flex flex-wrap items-center gap-3">
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Filter patient, MRN, case #, invoice..."
+            className="w-64"
+          />
+          <Tilt3DCard className="px-4 py-2 text-xs">
+            <span className="text-slate-500">Gross Billed Volume: </span>
+            <span className="font-extrabold text-navy-900">${stats.totalVal.toLocaleString()}</span>
+          </Tilt3DCard>
+        </div>
       </div>
+
+      {actionError && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          {actionError}
+        </div>
+      )}
 
       <Card>
         {isLoading ? (

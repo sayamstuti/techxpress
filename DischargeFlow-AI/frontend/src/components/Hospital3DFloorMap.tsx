@@ -694,7 +694,10 @@ export function Hospital3DFloorMap({
                             : ""}
                         </span>
                       )}
-                    <StatusBadge status={selectedBed.current_patient.acuity_level || "MEDIUM"} />
+                    <StatusBadge
+                      status={selectedBed.current_patient.acuity_level || "MEDIUM"}
+                      label={`Acuity: ${selectedBed.current_patient.acuity_level || "MEDIUM"}`}
+                    />
                   </div>
                 </div>
 
