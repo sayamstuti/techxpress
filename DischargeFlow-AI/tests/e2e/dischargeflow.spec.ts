@@ -82,6 +82,8 @@ test.describe("DischargeFlow AI End-to-End Journeys", () => {
 
     await page.getByRole("link", { name: "Reports & Exports" }).click();
     await expect(page.getByText("Reports & Operational Analytics")).toBeVisible();
+    await expect(page.getByText("Clearance Staff Velocity Leaderboard")).toBeVisible();
+    await expect(page.getByText("Discharge Rush-Hour Wave (2h Windows)")).toBeVisible();
 
     // 8. Logout
     await page.getByRole("button", { name: "Sign Out" }).click();

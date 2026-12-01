@@ -113,6 +113,11 @@ def test_ai_prediction_shap_analytics_and_reports(hospital_fixture):
     assert "shift_readiness_score" in handoff.data
     assert "summary_counts" in handoff.data
 
+    lb = doc_c.get("/api/v1/analytics/leaderboard/")
+    assert lb.status_code == 200
+    assert "hourly_wave" in lb.data
+    assert "top_staff" in lb.data
+
     # Bulk escalation is admin-only; physician must receive 403
     doc_esc = doc_c.post("/api/v1/clearances/bulk-escalate/", {}, format="json")
     assert doc_esc.status_code == 403

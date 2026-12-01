@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Clock,
   DoorOpen,
+  Printer,
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
@@ -49,6 +50,7 @@ export function DischargeTrackerPage() {
   const canReleaseBed = ["SUPER_ADMIN", "HOSPITAL_ADMIN", "NURSE"].includes(role);
 
   const [holdModalOpen, setHoldModalOpen] = useState(false);
+  const [passportOpen, setPassportOpen] = useState(false);
   const [holdReason, setHoldReason] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -166,6 +168,10 @@ export function DischargeTrackerPage() {
             <Button variant="outline" onClick={() => navigate("/discharges")}>
               <ArrowLeft className="h-4 w-4" />
               Queue
+            </Button>
+            <Button variant="outline" onClick={() => setPassportOpen(true)}>
+              <Printer className="h-4 w-4 text-navy-700" />
+              Clinical Passport
             </Button>
             <Button variant="outline" onClick={handleRunAI} loading={busy}>
               <BrainCircuit className="h-4 w-4 text-teal-600" />
@@ -470,6 +476,51 @@ export function DischargeTrackerPage() {
             <Button type="submit" variant="danger" loading={busy}>Confirm Clinical Hold</Button>
           </div>
         </form>
+      </Modal>
+
+      <Modal open={passportOpen} onClose={() => setPassportOpen(false)} title={`Discharge Readiness Passport — ${dc.case_number}`} maxWidth="max-w-2xl">
+        <div className="space-y-4 text-sm">
+          <div className="rounded-xl border border-navy-800 bg-gradient-to-br from-navy-950 to-navy-900 p-4 text-white">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-[11px] uppercase tracking-wider text-teal-300">Patient Discharge Clearance Summary</div>
+                <div className="mt-1 text-lg font-extrabold">{dc.patient_name}</div>
+                <div className="text-xs text-slate-300">
+                  {dc.patient_mrn} • {dc.ward_name} Bed {dc.bed_number || "—"} • Dest: {dc.discharge_destination}
+                </div>
+              </div>
+              <div className="rounded-xl border border-teal-400/30 bg-teal-500/15 px-3 py-2 text-center">
+                <div className="text-xl font-extrabold text-teal-300">{dc.completion_progress}%</div>
+                <div className="text-[10px] uppercase text-slate-300">Cleared</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            {dc.clearance_tasks.map((t) => (
+              <div key={t.id} className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+                <div>
+                  <div className="font-bold text-navy-900">{t.task_type}</div>
+                  <div className="text-slate-500">{t.assigned_to_name || "Department Queue"}</div>
+                </div>
+                <StatusBadge status={t.status} />
+              </div>
+            ))}
+          </div>
+
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+            <div><span className="font-bold text-navy-900">Medical Ready Certified By:</span> Dr. {dc.authorized_by_doctor_name} ({formatDateTime(dc.medical_ready_at)})</div>
+            <div className="mt-1"><span className="font-bold text-navy-900">Clinical Hold Gate:</span> {dc.clinical_hold ? `BLOCKED — ${dc.clinical_hold_reason}` : "No active hold"}</div>
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setPassportOpen(false)}>Close</Button>
+            <Button onClick={() => window.print()}>
+              <Printer className="h-4 w-4" />
+              Print Summary
+            </Button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

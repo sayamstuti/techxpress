@@ -269,3 +269,82 @@ class AnalyticsService:
             "overdue_tasks": overdue_tasks,
             "cleaning_beds": cleaning_beds,
         }
+
+    @staticmethod
+    def get_operational_leaderboard(hospital_id=None) -> dict:
+        dc_qs = DischargeCase.objects.select_related("admission__ward").all()
+        task_qs = ClearanceTask.objects.select_related("assigned_to", "assigned_to__role").filter(
+            status=ClearanceTask.Status.COMPLETED
+        )
+        ward_qs = Ward.objects.filter(is_active=True)
+
+        if hospital_id:
+            dc_qs = dc_qs.filter(hospital_id=hospital_id)
+            task_qs = task_qs.filter(hospital_id=hospital_id)
+            ward_qs = ward_qs.filter(hospital_id=hospital_id)
+
+        # Hourly discharge rush-hour wave (2h buckets from 06:00 to 22:00 UTC)
+        hour_buckets = {h: {"hour": f"{h:02d}:00", "medical_ready": 0, "departed": 0} for h in range(6, 24, 2)}
+        for c in dc_qs[:500]:
+            if c.medical_ready_at:
+                b = max(6, min(22, (c.medical_ready_at.hour // 2) * 2))
+                hour_buckets[b]["medical_ready"] += 1
+            if c.departed_at:
+                b = max(6, min(22, (c.departed_at.hour // 2) * 2))
+                hour_buckets[b]["departed"] += 1
+
+        # Top completing staff velocity
+        staff_stats: dict[str, dict] = {}
+        for t in task_qs[:500]:
+            if not t.assigned_to_id:
+                continue
+            uid = str(t.assigned_to_id)
+            if uid not in staff_stats:
+                staff_stats[uid] = {
+                    "id": uid,
+                    "name": t.assigned_to.full_name,
+                    "role": t.assigned_to.role.display_name if t.assigned_to.role else "Staff",
+                    "task_type": t.task_type,
+                    "completed_count": 0,
+                    "total_minutes": 0.0,
+                    "on_time_count": 0,
+                }
+            entry = staff_stats[uid]
+            entry["completed_count"] += 1
+            if t.completed_at and t.created_at:
+                entry["total_minutes"] += max(1.0, (t.completed_at - t.created_at).total_seconds() / 60.0)
+                if t.due_at and t.completed_at <= t.due_at:
+                    entry["on_time_count"] += 1
+
+        top_staff = []
+        for s in staff_stats.values():
+            cnt = s["completed_count"]
+            top_staff.append(
+                {
+                    "id": s["id"],
+                    "name": s["name"],
+                    "role": s["role"],
+                    "task_type": s["task_type"],
+                    "completed_count": cnt,
+                    "avg_minutes": round(s["total_minutes"] / cnt, 1),
+                    "sla_pct": round((s["on_time_count"] / cnt) * 100, 1),
+                }
+            )
+        top_staff.sort(key=lambda x: (-x["completed_count"], x["avg_minutes"]))
+
+        # Clinical hold reason distribution
+        hold_counts: dict[str, int] = {}
+        for c in dc_qs.exclude(clinical_hold_reason="")[:200]:
+            reason = (c.clinical_hold_reason or "Unspecified").strip()[:60]
+            hold_counts[reason] = hold_counts.get(reason, 0) + 1
+        hold_reasons = [
+            {"reason": k, "count": v}
+            for k, v in sorted(hold_counts.items(), key=lambda kv: -kv[1])[:5]
+        ]
+
+        return {
+            "hourly_wave": list(hour_buckets.values()),
+            "top_staff": top_staff[:8],
+            "hold_reasons": hold_reasons,
+            "ward_count": ward_qs.count(),
+        }

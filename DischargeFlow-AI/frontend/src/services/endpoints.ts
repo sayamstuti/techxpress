@@ -161,6 +161,7 @@ export const clearanceApi = {
 export const analyticsApi = {
   dashboard: () => api.get<DashboardMetrics>("/analytics/dashboard/").then((r) => r.data),
   shiftHandoff: () => api.get<Record<string, any>>("/analytics/shift-handoff/").then((r) => r.data),
+  leaderboard: () => api.get<Record<string, any>>("/analytics/leaderboard/").then((r) => r.data),
   aiOverview: () => api.get<Record<string, any>>("/ai/overview/").then((r) => r.data),
   bottlenecks: () => api.get<Record<string, any>>("/ai/bottlenecks/").then((r) => r.data),
   estimatedCompletion: (discharge_case_id?: string) =>
