@@ -517,12 +517,20 @@ export function Hospital3DFloorMap({
                         {cp.discharge_case_id ? (
                           <div className="space-y-1 pt-0.5">
                             <div className="flex justify-between text-[10px] text-teal-200">
-                              <span>Discharge Readiness</span>
+                              <span>
+                                {cp.discharge_status === "DEPARTED" ? "Awaiting Bed Release" : "Discharge Readiness"}
+                              </span>
                               <span className="font-bold">{progress}%</span>
                             </div>
                             <AnimatedProgressBar
                               pct={progress}
-                              colorClass={cp.clinical_hold ? "from-rose-500 to-amber-500" : "from-teal-400 to-emerald-400"}
+                              colorClass={
+                                cp.clinical_hold
+                                  ? "from-rose-500 to-amber-500"
+                                  : cp.discharge_status === "DEPARTED"
+                                    ? "from-amber-400 to-teal-400"
+                                    : "from-teal-400 to-emerald-400"
+                              }
                             />
                           </div>
                         ) : (
@@ -534,7 +542,13 @@ export function Hospital3DFloorMap({
                     ) : (
                       <div className="space-y-1 rounded-lg border border-white/10 bg-black/20 p-2.5">
                         <div className="text-xs font-semibold text-white">
-                          {bed.status === "AVAILABLE" ? "Ready for Admission" : bed.status === "CLEANING" ? "EVS Sanitization" : "Engineering Check"}
+                          {bed.status === "AVAILABLE"
+                            ? "Ready for Admission"
+                            : bed.status === "CLEANING"
+                              ? "EVS Sanitization"
+                              : bed.status === "OCCUPIED"
+                                ? "Awaiting Bed Release"
+                                : "Engineering Check"}
                         </div>
                         <div className="text-[11px] text-slate-300">
                           {bed.bed_type} Suite • {bed.last_cleaned_at ? `Cleaned ${formatDateTime(bed.last_cleaned_at)}` : "Active Telemetry"}

@@ -1,3 +1,4 @@
+from django.db.models import Q
 from rest_framework import serializers
 from apps.beds.models import Bed
 
@@ -21,8 +22,12 @@ class BedSerializer(serializers.ModelSerializer):
 
     def get_current_patient(self, obj):
         adm = (
-            obj.admissions.filter(status__in=["ADMITTED", "MEDICAL_READY", "DISCHARGE_IN_PROGRESS"])
+            obj.admissions.filter(
+                Q(status__in=["ADMITTED", "MEDICAL_READY", "DISCHARGE_IN_PROGRESS"])
+                | Q(status="DISCHARGED", discharge_case__status="DEPARTED")
+            )
             .select_related("patient", "attending_doctor")
+            .order_by("-admitted_at")
             .first()
         )
         if not adm:

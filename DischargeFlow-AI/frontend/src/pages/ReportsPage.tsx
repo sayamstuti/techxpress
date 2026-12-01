@@ -104,8 +104,8 @@ export function ReportsPage() {
                 <XAxis dataKey="task_type" tick={{ fontSize: 12 }} />
                 <YAxis tick={{ fontSize: 12 }} />
                 <Tooltip />
-                <Bar dataKey="sla_compliance_pct" fill="#0d9488" name="SLA Compliance %" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="avg_minutes" fill="#112f54" name="Avg Minutes" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="sla_compliance_pct" fill="#0d9488" name="SLA Compliance %" barSize={26} radius={[6, 6, 0, 0]} />
+                <Bar dataKey="avg_minutes" fill="#112f54" name="Avg Minutes" barSize={26} radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
