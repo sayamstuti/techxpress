@@ -66,6 +66,7 @@ test.describe("DischargeFlow AI End-to-End Journeys", () => {
     await expect(page.getByText("Department Bottleneck Ranking")).toBeVisible();
     await expect(page.getByText("Estimated vs Actual Discharge Completion Times")).toBeVisible();
     await expect(page.getByText("Registered ML Models & Time-Split Evaluation")).toBeVisible();
+    await expect(page.getByText("PM4Py 3D Process Discovery")).toBeVisible();
     await page.getByRole("button", { name: "Run ML Simulation" }).click();
     await expect(page.getByText("Projected Impact:")).toBeVisible({ timeout: 10000 });
 
@@ -76,6 +77,7 @@ test.describe("DischargeFlow AI End-to-End Journeys", () => {
     await expect(page.getByPlaceholder(/Search bed #/i)).toBeVisible();
     await page.getByRole("button", { name: /CSD-01/i }).click();
     await expect(page.getByText("3D Smart Bed Suite — CSD-01")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Telemetry HUD/i })).toBeVisible();
     await expect(page.getByText(/Parallel Department Clearances|Active Inpatient Encounter/i).first()).toBeVisible();
     await page.getByRole("button", { name: "Close modal" }).click();
 

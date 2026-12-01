@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Sliders, Sparkles, TrendingDown } from "lucide-react";
+import { RotateCcw, Sliders, Sparkles, TrendingDown } from "lucide-react";
 import { analyticsApi } from "@/services/endpoints";
 import { Button, Card, CardHeader } from "@/components/ui/Primitives";
 
@@ -9,6 +9,7 @@ export function WhatIfSimulatorCard() {
   const [billingSpeedup, setBillingSpeedup] = useState(20);
   const [pharmacySpeedup, setPharmacySpeedup] = useState(25);
   const [surgeLoad, setSurgeLoad] = useState(0);
+  const [autoSync, setAutoSync] = useState(false);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<Record<string, any> | null>(null);
 
@@ -27,16 +28,46 @@ export function WhatIfSimulatorCard() {
     }
   };
 
+  useEffect(() => {
+    if (!autoSync) return;
+    const t = window.setTimeout(() => {
+      runSimulation();
+    }, 350);
+    return () => window.clearTimeout(t);
+  }, [autoSync, extraEscorts, billingSpeedup, pharmacySpeedup, surgeLoad]);
+
+  const handleReset = () => {
+    setExtraEscorts(0);
+    setBillingSpeedup(0);
+    setPharmacySpeedup(0);
+    setSurgeLoad(0);
+  };
+
   return (
     <Card className="overflow-hidden border-teal-200/80">
       <CardHeader
         title="AI What-If Capacity & Bottleneck Simulator"
         subtitle="Simulate staffing & workflow speedups against live hospital cases using trained XGBoost models"
         actions={
-          <Button size="sm" onClick={runSimulation} loading={loading}>
-            <Sparkles className="h-3.5 w-3.5" />
-            Run ML Simulation
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-navy-900">
+              <input
+                type="checkbox"
+                checked={autoSync}
+                onChange={(e) => setAutoSync(e.target.checked)}
+                className="h-3.5 w-3.5 rounded text-teal-600"
+              />
+              Live Sync
+            </label>
+            <Button size="sm" variant="outline" onClick={handleReset}>
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset
+            </Button>
+            <Button size="sm" onClick={runSimulation} loading={loading}>
+              <Sparkles className="h-3.5 w-3.5" />
+              Run ML Simulation
+            </Button>
+          </div>
         }
       />
       <div className="grid grid-cols-1 gap-6 p-5 lg:grid-cols-2">

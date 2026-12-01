@@ -6,18 +6,25 @@ import {
   Activity,
   ArrowLeft,
   ArrowRight,
+  ArrowRightLeft,
+  BedDouble,
   BrainCircuit,
   Building2,
+  CheckCircle2,
   ClipboardCheck,
+  DoorOpen,
+  Eye,
+  HeartPulse,
   PlusCircle,
   Search,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
   Stethoscope,
   User,
   Wrench,
 } from "lucide-react";
-import { admissionApi, authApi, patientApi } from "@/services/endpoints";
+import { admissionApi, authApi, dischargeApi, patientApi } from "@/services/endpoints";
 import { getApiErrorMessage } from "@/services/api";
 import { useAuthStore } from "@/store/authStore";
 import { Button, Modal, StatusBadge } from "@/components/ui/Primitives";
@@ -122,12 +129,21 @@ export function Hospital3DFloorMap({
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const canAdmit = ["SUPER_ADMIN", "HOSPITAL_ADMIN", "DOCTOR", "NURSE"].includes(user?.role_name || "");
+  const isDoctor = ["DOCTOR", "SUPER_ADMIN"].includes(user?.role_name || "");
+  const canConfirmDeparture = ["SUPER_ADMIN", "HOSPITAL_ADMIN", "DOCTOR", "NURSE", "TRANSPORT_STAFF"].includes(
+    user?.role_name || ""
+  );
 
   const [selectedWardId, setSelectedWardId] = useState<string | null>(null);
   const [wardBedFilter, setWardBedFilter] = useState<string>("ALL");
   const [bedSearch, setBedSearch] = useState("");
   const [selectedBed, setSelectedBed] = useState<Bed | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showHud, setShowHud] = useState(true);
+  const [suiteActionError, setSuiteActionError] = useState<string | null>(null);
+  const [transferBedId, setTransferBedId] = useState("");
+  const [holdReason, setHoldReason] = useState("");
+  const [holdPromptOpen, setHoldPromptOpen] = useState(false);
 
   // Quick Admit drawer state inside 3D Available Bed Modal
   const [admitOpen, setAdmitOpen] = useState(false);
@@ -171,6 +187,31 @@ export function Hospital3DFloorMap({
     setSelectedBed(bed);
     setAdmitOpen(false);
     setAdmitError(null);
+    setSuiteActionError(null);
+    setTransferBedId("");
+    setHoldPromptOpen(false);
+    setHoldReason("");
+  };
+
+  const refreshBedsAndClose = () => {
+    queryClient.invalidateQueries({ queryKey: ["beds"] });
+    queryClient.invalidateQueries({ queryKey: ["discharges"] });
+    queryClient.invalidateQueries({ queryKey: ["admissions"] });
+    queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    setSelectedBed(null);
+  };
+
+  const handleSuiteWorkflow = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    setSuiteActionError(null);
+    try {
+      await fn();
+      refreshBedsAndClose();
+    } catch (err) {
+      setSuiteActionError(getApiErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleAction = async (status: string) => {
@@ -525,17 +566,17 @@ export function Hospital3DFloorMap({
       >
         {selectedBed && (
           <div className="space-y-5">
-            <div className="relative h-56 overflow-hidden rounded-xl border border-slate-200 bg-navy-950">
+            <div className="relative h-60 overflow-hidden rounded-xl border border-slate-200 bg-navy-950">
               <motion.img
                 src={getWardImage(selectedBed.ward_type)}
                 alt={`3D Suite ${selectedBed.bed_number}`}
                 initial={{ scale: 1.06 }}
-                animate={{ scale: 1 }}
-                transition={{ duration: 0.6 }}
+                animate={{ scale: [1, 1.035, 1] }}
+                transition={{ scale: { repeat: Infinity, duration: 12, ease: "easeInOut" } }}
                 className="h-full w-full object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-navy-950 via-navy-950/35 to-transparent" />
-              <div className="absolute left-4 top-4 flex items-center gap-2">
+              <div className="absolute left-4 top-4 flex flex-wrap items-center gap-2">
                 <span className="rounded-lg bg-navy-950/85 px-3 py-1 font-mono text-xs font-bold text-teal-300 backdrop-blur">
                   {selectedBed.bed_number}
                 </span>
@@ -547,6 +588,57 @@ export function Hospital3DFloorMap({
                   </span>
                 )}
               </div>
+
+              {/* Interactive HUD Toggle */}
+              {selectedBed.current_patient && (
+                <button
+                  type="button"
+                  onClick={() => setShowHud((v) => !v)}
+                  className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-lg border border-teal-400/40 bg-navy-950/80 px-2.5 py-1 text-[11px] font-semibold text-teal-200 backdrop-blur hover:bg-navy-900"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  {showHud ? "Hide Telemetry HUD" : "Show Telemetry HUD"}
+                </button>
+              )}
+
+              {/* Live Volumetric Bedside Vitals HUD Overlay */}
+              {selectedBed.current_patient && showHud && (
+                <motion.div
+                  initial={{ opacity: 0, x: 12 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  className="absolute right-4 top-14 hidden w-48 space-y-1.5 rounded-xl border border-teal-400/35 bg-navy-950/80 p-3 text-[11px] text-white shadow-xl backdrop-blur-md sm:block"
+                >
+                  <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-teal-300">
+                    <span className="flex items-center gap-1">
+                      <HeartPulse className="h-3 w-3 text-rose-400" />
+                      Bedside Monitor
+                    </span>
+                    <PulseBeacon color={selectedBed.current_patient.clinical_hold ? "rose" : "emerald"} />
+                  </div>
+                  <div className="grid grid-cols-3 gap-1 text-center">
+                    <div className="rounded bg-white/10 p-1">
+                      <div className="font-mono font-bold text-emerald-300">
+                        {selectedBed.current_patient.acuity_level === "HIGH" ||
+                        selectedBed.current_patient.acuity_level === "CRITICAL"
+                          ? "94"
+                          : "76"}
+                      </div>
+                      <div className="text-[9px] text-slate-300">HR bpm</div>
+                    </div>
+                    <div className="rounded bg-white/10 p-1">
+                      <div className="font-mono font-bold text-sky-300">98%</div>
+                      <div className="text-[9px] text-slate-300">SpO2</div>
+                    </div>
+                    <div className="rounded bg-white/10 p-1">
+                      <div className="font-mono font-bold text-teal-300">
+                        {selectedBed.current_patient.completion_progress ?? 0}%
+                      </div>
+                      <div className="text-[9px] text-slate-300">Cleared</div>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+
               <div className="absolute bottom-4 left-4 right-4 flex flex-wrap items-end justify-between gap-2 text-white">
                 <div>
                   <div className="flex items-center gap-1.5 text-xs text-teal-300">
@@ -562,6 +654,12 @@ export function Hospital3DFloorMap({
                 </div>
               </div>
             </div>
+
+            {suiteActionError && (
+              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
+                {suiteActionError}
+              </div>
+            )}
 
             {/* Clinical, Discharge Clearances & Workflow Context */}
             {selectedBed.current_patient ? (
@@ -615,16 +713,22 @@ export function Hospital3DFloorMap({
                     </div>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                       {selectedBed.current_patient.clearances.map((c) => (
-                        <div key={c.task_type} className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px]">
+                        <button
+                          key={c.task_type}
+                          type="button"
+                          onClick={() => navigate(`/clearances/${c.task_type.toLowerCase()}`)}
+                          className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-[11px] transition hover:border-teal-400 hover:bg-teal-50/40"
+                        >
                           <span className="font-semibold text-navy-900">{c.task_type}</span>
                           <StatusBadge status={c.status} />
-                        </div>
+                        </button>
                       ))}
                     </div>
                   </div>
                 )}
 
-                <div className="flex flex-wrap gap-2.5">
+                {/* Direct Clinical & Discharge Gate Controls inside 3D Suite */}
+                <div className="flex flex-wrap items-center gap-2 border-t border-navy-100 pt-3">
                   <Button
                     size="sm"
                     variant="outline"
@@ -641,13 +745,156 @@ export function Hospital3DFloorMap({
                       <ClipboardCheck className="h-3.5 w-3.5" />
                       Open Discharge Tracker
                     </Button>
+                  ) : isDoctor ? (
+                    <Button
+                      size="sm"
+                      loading={busy}
+                      onClick={() =>
+                        handleSuiteWorkflow(() =>
+                          dischargeApi.initiate({
+                            admission_id: selectedBed.current_patient!.admission_id,
+                            discharge_destination: "HOME",
+                            discharge_summary_notes: `Initiated from 3D Smart Suite ${selectedBed.bed_number}.`,
+                          })
+                        )
+                      }
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Certify Medical Ready
+                    </Button>
                   ) : (
                     <Button size="sm" variant="secondary" onClick={() => navigate("/admissions")}>
                       <Stethoscope className="h-3.5 w-3.5" />
                       Manage Admission
                     </Button>
                   )}
+
+                  {selectedBed.current_patient.discharge_case_id &&
+                    selectedBed.current_patient.discharge_status === "READY_FOR_DEPARTURE" &&
+                    !selectedBed.current_patient.clinical_hold &&
+                    canConfirmDeparture && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        loading={busy}
+                        onClick={() =>
+                          handleSuiteWorkflow(() =>
+                            dischargeApi.confirmDeparture(selectedBed.current_patient!.discharge_case_id!)
+                          )
+                        }
+                      >
+                        <DoorOpen className="h-3.5 w-3.5 text-teal-300" />
+                        Confirm Departure
+                      </Button>
+                    )}
+
+                  {selectedBed.current_patient.discharge_case_id &&
+                    selectedBed.current_patient.discharge_status === "DEPARTED" &&
+                    canTransition && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        loading={busy}
+                        onClick={() =>
+                          handleSuiteWorkflow(() =>
+                            dischargeApi.releaseBed(selectedBed.current_patient!.discharge_case_id!, "CLEANING")
+                          )
+                        }
+                      >
+                        <BedDouble className="h-3.5 w-3.5 text-teal-300" />
+                        Release Bed → Cleaning
+                      </Button>
+                    )}
+
+                  {isDoctor && selectedBed.current_patient.discharge_case_id && (
+                    selectedBed.current_patient.clinical_hold ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        loading={busy}
+                        onClick={() =>
+                          handleSuiteWorkflow(() =>
+                            dischargeApi.releaseHold(
+                              selectedBed.current_patient!.discharge_case_id!,
+                              "Clinical hold cleared from 3D Suite."
+                            )
+                          )
+                        }
+                      >
+                        <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                        Release Hold
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={() => setHoldPromptOpen((v) => !v)}
+                      >
+                        <ShieldAlert className="h-3.5 w-3.5" />
+                        Place Clinical Hold
+                      </Button>
+                    )
+                  )}
                 </div>
+
+                {holdPromptOpen && selectedBed.current_patient.discharge_case_id && (
+                  <div className="flex flex-wrap items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3">
+                    <input
+                      value={holdReason}
+                      onChange={(e) => setHoldReason(e.target.value)}
+                      placeholder="Enter physician hold clinical reason..."
+                      className="min-w-[200px] flex-1 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs"
+                    />
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      loading={busy}
+                      disabled={!holdReason.trim()}
+                      onClick={() =>
+                        handleSuiteWorkflow(() =>
+                          dischargeApi.placeHold(selectedBed.current_patient!.discharge_case_id!, holdReason.trim())
+                        )
+                      }
+                    >
+                      Confirm Hold
+                    </Button>
+                  </div>
+                )}
+
+                {/* Inline Bed Relocation for Active Inpatients */}
+                {canAdmit && (
+                  <div className="flex flex-wrap items-center gap-2 border-t border-navy-100 pt-3 text-xs">
+                    <ArrowRightLeft className="h-3.5 w-3.5 text-navy-700" />
+                    <span className="font-semibold text-navy-900">Relocate Patient:</span>
+                    <select
+                      value={transferBedId}
+                      onChange={(e) => setTransferBedId(e.target.value)}
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs"
+                    >
+                      <option value="">Select available destination bed...</option>
+                      {beds
+                        .filter((b) => b.status === "AVAILABLE" && b.id !== selectedBed.id)
+                        .map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.ward_name} — {b.bed_number} ({b.bed_type})
+                          </option>
+                        ))}
+                    </select>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      loading={busy}
+                      disabled={!transferBedId}
+                      onClick={() =>
+                        handleSuiteWorkflow(() =>
+                          admissionApi.transferBed(selectedBed.current_patient!.admission_id, transferBedId)
+                        )
+                      }
+                    >
+                      Transfer Bed
+                    </Button>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4">

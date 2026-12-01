@@ -20,6 +20,7 @@ import { analyticsApi } from "@/services/endpoints";
 import { useAuthStore } from "@/store/authStore";
 import { Button, Card, CardHeader, LoadingState, PageHeader, StatusBadge } from "@/components/ui/Primitives";
 import { AnimatedCounter, MotionFadeIn, PulseBeacon, Tilt3DCard } from "@/components/ui/MotionPrimitives";
+import { ProcessMining3DFlow } from "@/components/ProcessMining3DFlow";
 import { WhatIfSimulatorCard } from "@/components/WhatIfSimulatorCard";
 import { formatDateTime, formatMinutes } from "@/utils/format";
 import type { AIRecommendation, CompletionEstimate } from "@/types";
@@ -424,28 +425,11 @@ export function AIAnalyticsPage() {
 
       {/* PM4Py Process Mining + Case Predictions */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader
-            title="PM4Py Process Discovery (Directly-Follows Graph)"
-            subtitle={`${process_mining.event_count} clinical workflow events analyzed`}
-          />
-          <div className="max-h-80 overflow-y-auto p-5">
-            {process_mining.dfg_transitions?.length ? (
-              <div className="space-y-2">
-                {process_mining.dfg_transitions.map((tr: any, idx: number) => (
-                  <div key={idx} className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs">
-                    <span className="font-mono text-navy-900">
-                      {tr.source} <span className="text-teal-600">→</span> {tr.target}
-                    </span>
-                    <span className="rounded-full bg-navy-800 px-2 py-0.5 font-semibold text-white">{tr.frequency}x</span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-slate-500">{process_mining.note || "No transitions discovered yet."}</p>
-            )}
-          </div>
-        </Card>
+        <ProcessMining3DFlow
+          transitions={process_mining.dfg_transitions || []}
+          eventCount={process_mining.event_count || 0}
+          note={process_mining.note}
+        />
 
         <Card>
           <CardHeader title="Recent Case Delay Predictions & Uncertainty" />
