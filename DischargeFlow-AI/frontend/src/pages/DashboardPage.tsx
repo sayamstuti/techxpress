@@ -5,12 +5,14 @@ import { motion } from "framer-motion";
 import {
   Activity,
   AlertTriangle,
+  ArrowRight,
   BedDouble,
   BrainCircuit,
   CheckCircle2,
   ClipboardCheck,
   Clock,
   ClipboardList,
+  Cpu,
   Timer,
   UserPlus,
   Users,
@@ -27,14 +29,28 @@ import {
   YAxis,
 } from "recharts";
 import { analyticsApi } from "@/services/endpoints";
+import { useAuthStore } from "@/store/authStore";
 import { Button, Card, CardHeader, LoadingState, PageHeader, StatusBadge } from "@/components/ui/Primitives";
 import { AnimatedCounter, AnimatedProgressBar, MotionFadeIn, PulseBeacon, Tilt3DCard } from "@/components/ui/MotionPrimitives";
 import { DischargeFlow3DPipeline } from "@/components/DischargeFlow3DPipeline";
 import { ShiftHandoff3DModal } from "@/components/ShiftHandoff3DModal";
 import { formatDateTime } from "@/utils/format";
 
+const ROLE_FOCUS_MAP: Record<string, { label: string; route: string }> = {
+  DOCTOR: { label: "My Admissions & Readiness", route: "/admissions" },
+  BILLING_STAFF: { label: "Billing Clearance Desk", route: "/clearances/billing" },
+  PHARMACIST: { label: "Pharmacy Clearance Desk", route: "/clearances/pharmacy" },
+  NURSE: { label: "Nursing Clearance Desk", route: "/clearances/nursing" },
+  TRANSPORT_STAFF: { label: "Transport Dispatch Desk", route: "/clearances/transport" },
+  HOSPITAL_ADMIN: { label: "Department Workload Matrix", route: "/departments" },
+  SUPER_ADMIN: { label: "Department Workload Matrix", route: "/departments" },
+  AUDITOR: { label: "HIPAA Audit Trail", route: "/audit-logs" },
+};
+
 export function DashboardPage() {
   const navigate = useNavigate();
+  const user = useAuthStore((s) => s.user);
+  const roleFocus = ROLE_FOCUS_MAP[user?.role_name || ""] || { label: "Active Discharge Queue", route: "/discharges" };
   const [handoffOpen, setHandoffOpen] = useState(false);
   const { data, isLoading } = useQuery({
     queryKey: ["dashboard"],
@@ -46,6 +62,12 @@ export function DashboardPage() {
     queryKey: ["ai", "recommendations"],
     queryFn: () => analyticsApi.recommendations(),
     refetchInterval: 30000,
+  });
+
+  const { data: modelPerf } = useQuery({
+    queryKey: ["ai", "model-performance"],
+    queryFn: analyticsApi.modelPerformance,
+    refetchInterval: 60000,
   });
 
   if (isLoading || !data) {
@@ -164,7 +186,44 @@ export function DashboardPage() {
                   <BedDouble className="h-4 w-4 text-teal-300" />
                   Live Ward Capacity ({kpis.available_beds} Free)
                 </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="border-teal-400/35 bg-teal-500/15 text-teal-100 hover:bg-teal-500/25"
+                  onClick={() => navigate(roleFocus.route)}
+                >
+                  {roleFocus.label}
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
               </div>
+              {modelPerf?.active_models?.length ? (
+                <button
+                  type="button"
+                  onClick={() => navigate("/ai-analytics")}
+                  className="mt-4 inline-flex w-fit flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-left text-[11px] text-slate-300 transition hover:border-teal-400/40 hover:bg-white/10"
+                >
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-teal-300">
+                    <Cpu className="h-3.5 w-3.5" />
+                    AI Engine Ready ({modelPerf.active_models[0]?.version || "v1"})
+                  </span>
+                  {modelPerf.evaluation_report?.classification?.roc_auc != null && (
+                    <span>
+                      Delay ROC-AUC:{" "}
+                      <strong className="font-mono text-white">
+                        {String(modelPerf.evaluation_report.classification.roc_auc)}
+                      </strong>
+                    </span>
+                  )}
+                  {modelPerf.evaluation_report?.regression?.mae != null && (
+                    <span>
+                      ETA MAE:{" "}
+                      <strong className="font-mono text-white">
+                        {String(modelPerf.evaluation_report.regression.mae)}m
+                      </strong>
+                    </span>
+                  )}
+                </button>
+              ) : null}
             </div>
 
             <div className="relative min-h-[190px] overflow-hidden lg:col-span-5">

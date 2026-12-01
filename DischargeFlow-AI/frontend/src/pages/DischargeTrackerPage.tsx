@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Clock,
   DoorOpen,
+  Hand,
   Printer,
   ShieldAlert,
   ShieldCheck,
@@ -23,7 +24,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { analyticsApi, dischargeApi } from "@/services/endpoints";
+import { analyticsApi, clearanceApi, dischargeApi } from "@/services/endpoints";
 import { getApiErrorMessage } from "@/services/api";
 import { useAuthStore } from "@/store/authStore";
 import { Button, Card, CardHeader, LoadingState, Modal, PageHeader, StatusBadge } from "@/components/ui/Primitives";
@@ -36,6 +37,13 @@ const DEPT_ROUTES: Record<string, string> = {
   PHARMACY: "/clearances/pharmacy",
   NURSING: "/clearances/nursing",
   TRANSPORT: "/clearances/transport",
+};
+
+const TASK_ROLE_MAP: Record<string, string> = {
+  BILLING: "BILLING_STAFF",
+  PHARMACY: "PHARMACIST",
+  NURSING: "NURSE",
+  TRANSPORT: "TRANSPORT_STAFF",
 };
 
 export function DischargeTrackerPage() {
@@ -83,8 +91,23 @@ export function DischargeTrackerPage() {
     queryClient.invalidateQueries({ queryKey: ["discharges"] });
     queryClient.invalidateQueries({ queryKey: ["discharges", id] });
     queryClient.invalidateQueries({ queryKey: ["discharges", id, "timeline"] });
+    queryClient.invalidateQueries({ queryKey: ["clearances"] });
+    queryClient.invalidateQueries({ queryKey: ["ai"] });
     queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     queryClient.invalidateQueries({ queryKey: ["beds"] });
+  };
+
+  const handleInlineTaskAction = async (action: () => Promise<unknown>) => {
+    setBusy(true);
+    setActionError(null);
+    try {
+      await action();
+      refreshAll();
+    } catch (err) {
+      setActionError(getApiErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handlePlaceHold = async (e: React.FormEvent) => {
@@ -275,38 +298,67 @@ export function DischargeTrackerPage() {
 
       {/* 4 Department Clearance Cards */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {dc.clearance_tasks.map((task) => (
-          <Card key={task.id} className="p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  {task.department_name}
+        {dc.clearance_tasks.map((task) => {
+          const canModifyTask =
+            (role === "SUPER_ADMIN" || role === TASK_ROLE_MAP[task.task_type]) &&
+            !["COMPLETED", "BED_RELEASED", "CANCELLED"].includes(dc.status);
+          return (
+            <Card key={task.id} className="p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    {task.department_name}
+                  </div>
+                  <h4 className="mt-0.5 text-base font-bold text-navy-900">{task.task_type} Clearance</h4>
                 </div>
-                <h4 className="mt-0.5 text-base font-bold text-navy-900">{task.task_type} Clearance</h4>
+                <StatusBadge status={task.status} />
               </div>
-              <StatusBadge status={task.status} />
-            </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-2 text-xs text-slate-600">
-              <div>SLA Target: <span className="font-semibold text-navy-900">{task.sla_minutes}m</span></div>
-              <div>Due At: <span className="font-semibold text-navy-900">{formatDateTime(task.due_at)}</span></div>
-              <div>Assigned: <span className="font-semibold text-navy-900">{task.assigned_to_name || "Department Pool"}</span></div>
-              <div>Completed: <span className="font-semibold text-navy-900">{formatDateTime(task.completed_at)}</span></div>
-            </div>
-
-            {task.delay_reason && (
-              <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                Delay Reason: {task.delay_reason}
+              <div className="mt-4 grid grid-cols-2 gap-2 text-xs text-slate-600">
+                <div>SLA Target: <span className="font-semibold text-navy-900">{task.sla_minutes}m</span></div>
+                <div>Due At: <span className="font-semibold text-navy-900">{formatDateTime(task.due_at)}</span></div>
+                <div>Assigned: <span className="font-semibold text-navy-900">{task.assigned_to_name || "Department Pool"}</span></div>
+                <div>Completed: <span className="font-semibold text-navy-900">{formatDateTime(task.completed_at)}</span></div>
               </div>
-            )}
 
-            <div className="mt-4 flex justify-end">
-              <Button size="sm" variant="outline" onClick={() => navigate(DEPT_ROUTES[task.task_type])}>
-                Open {task.task_type} Desk
-              </Button>
-            </div>
-          </Card>
-        ))}
+              {task.delay_reason && (
+                <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  Delay Reason: {task.delay_reason}
+                </div>
+              )}
+
+              <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+                {canModifyTask && task.status === "PENDING" && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => handleInlineTaskAction(() => clearanceApi.claim(task.id))}
+                  >
+                    <Hand className="h-3.5 w-3.5" />
+                    Claim
+                  </Button>
+                )}
+                {canModifyTask && task.status !== "COMPLETED" && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={() =>
+                      handleInlineTaskAction(() => clearanceApi.updateStatus(task.id, { status: "COMPLETED" }))
+                    }
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Complete Task
+                  </Button>
+                )}
+                <Button size="sm" variant="outline" onClick={() => navigate(DEPT_ROUTES[task.task_type])}>
+                  Open {task.task_type} Desk
+                </Button>
+              </div>
+            </Card>
+          );
+        })}
       </div>
 
       {/* AI Risk & SHAP Explanation + Clinical Decision Log */}
