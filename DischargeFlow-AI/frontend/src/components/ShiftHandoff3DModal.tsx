@@ -1,19 +1,36 @@
-import React from "react";
+import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { AlertTriangle, BedDouble, BrainCircuit, CheckCircle2, Clock, DoorOpen, ShieldAlert } from "lucide-react";
+import { AlertTriangle, BedDouble, BrainCircuit, Check, CheckCircle2, Copy, DoorOpen, ShieldAlert } from "lucide-react";
 import { analyticsApi } from "@/services/endpoints";
 import { Button, LoadingState, Modal, StatusBadge } from "@/components/ui/Primitives";
 import { formatDateTime } from "@/utils/format";
 
 export function ShiftHandoff3DModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
+  const [copied, setCopied] = useState(false);
   const { data, isLoading } = useQuery({
     queryKey: ["shift-handoff"],
     queryFn: analyticsApi.shiftHandoff,
     enabled: open,
   });
+
+  const handleCopyBriefing = async () => {
+    if (!data) return;
+    const summary = [
+      `DischargeFlow AI Shift Handoff (${formatDateTime(data.generated_at)})`,
+      `Operational Readiness Index: ${data.shift_readiness_score}/100`,
+      `Active Cases: ${data.summary_counts.active_cases} | Ready Exit: ${data.summary_counts.ready_for_departure} | MD Holds: ${data.summary_counts.clinical_holds} | Overdue SLAs: ${data.summary_counts.overdue_tasks} | Cleaning Beds: ${data.summary_counts.beds_in_cleaning}`,
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(summary);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // ignore clipboard restrictions
+    }
+  };
 
   const score = data?.shift_readiness_score ?? 0;
   const radius = 38;
@@ -196,6 +213,15 @@ export function ShiftHandoff3DModal({ open, onClose }: { open: boolean; onClose:
                 )}
               </div>
             </div>
+          </div>
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+            <Button size="sm" variant="outline" onClick={handleCopyBriefing}>
+              {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? "Briefing Copied" : "Copy Shift Summary"}
+            </Button>
+            <Button size="sm" onClick={onClose}>
+              Done
+            </Button>
           </div>
         </div>
       )}

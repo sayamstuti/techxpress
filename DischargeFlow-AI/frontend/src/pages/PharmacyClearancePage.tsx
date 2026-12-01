@@ -52,6 +52,14 @@ export function PharmacyClearancePage() {
     queryClient.invalidateQueries({ queryKey: ["dashboard"] });
   };
 
+  const handleQuickClear = async (id: string) => {
+    await clearanceApi.clearPharmacy(id);
+    queryClient.invalidateQueries({ queryKey: ["pharmacy"] });
+    queryClient.invalidateQueries({ queryKey: ["discharges"] });
+    queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    queryClient.invalidateQueries({ queryKey: ["ai"] });
+  };
+
   const openModal = (rec: PharmacyRecord) => {
     setSelected(rec);
     setReconciled(rec.medications_reconciled);
@@ -181,6 +189,12 @@ export function PharmacyClearancePage() {
                             <Button size="sm" variant="outline" onClick={() => handleClaim(rec.clearance_task)}>
                               <Hand className="h-3.5 w-3.5" />
                               Claim
+                            </Button>
+                          )}
+                          {rec.task_status !== "COMPLETED" && (
+                            <Button size="sm" variant="secondary" onClick={() => handleQuickClear(rec.id)}>
+                              <CheckCircle2 className="h-3.5 w-3.5 text-teal-300" />
+                              Quick Clear
                             </Button>
                           )}
                           <Button size="sm" onClick={() => openModal(rec)}>

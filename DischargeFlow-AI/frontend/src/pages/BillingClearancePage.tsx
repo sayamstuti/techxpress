@@ -52,6 +52,14 @@ export function BillingClearancePage() {
     queryClient.invalidateQueries({ queryKey: ["dashboard"] });
   };
 
+  const handleQuickClear = async (id: string) => {
+    await clearanceApi.clearBilling(id);
+    queryClient.invalidateQueries({ queryKey: ["billing"] });
+    queryClient.invalidateQueries({ queryKey: ["discharges"] });
+    queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    queryClient.invalidateQueries({ queryKey: ["ai"] });
+  };
+
   const openModal = (rec: BillingRecord) => {
     setSelected(rec);
     setTotalAmount(rec.total_amount);
@@ -177,6 +185,12 @@ export function BillingClearancePage() {
                             <Button size="sm" variant="outline" onClick={() => handleClaim(rec.clearance_task)}>
                               <Hand className="h-3.5 w-3.5" />
                               Claim
+                            </Button>
+                          )}
+                          {rec.task_status !== "COMPLETED" && (
+                            <Button size="sm" variant="secondary" onClick={() => handleQuickClear(rec.id)}>
+                              <CheckCircle2 className="h-3.5 w-3.5 text-teal-300" />
+                              Quick Clear
                             </Button>
                           )}
                           <Button size="sm" onClick={() => openModal(rec)}>

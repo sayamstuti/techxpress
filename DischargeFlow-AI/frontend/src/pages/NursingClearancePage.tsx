@@ -52,6 +52,14 @@ export function NursingClearancePage() {
     queryClient.invalidateQueries({ queryKey: ["dashboard"] });
   };
 
+  const handleQuickClear = async (id: string) => {
+    await clearanceApi.clearNursing(id);
+    queryClient.invalidateQueries({ queryKey: ["nursing"] });
+    queryClient.invalidateQueries({ queryKey: ["discharges"] });
+    queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    queryClient.invalidateQueries({ queryKey: ["ai"] });
+  };
+
   const openModal = (rec: NursingRecord) => {
     setSelected(rec);
     setIvRemoved(rec.iv_lines_removed);
@@ -182,6 +190,12 @@ export function NursingClearancePage() {
                             <Button size="sm" variant="outline" onClick={() => handleClaim(rec.clearance_task)}>
                               <Hand className="h-3.5 w-3.5" />
                               Claim
+                            </Button>
+                          )}
+                          {rec.task_status !== "COMPLETED" && (
+                            <Button size="sm" variant="secondary" onClick={() => handleQuickClear(rec.id)}>
+                              <CheckCircle2 className="h-3.5 w-3.5 text-teal-300" />
+                              Quick Clear
                             </Button>
                           )}
                           <Button size="sm" onClick={() => openModal(rec)}>

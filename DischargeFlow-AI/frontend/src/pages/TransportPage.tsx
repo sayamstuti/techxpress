@@ -52,6 +52,14 @@ export function TransportPage() {
     queryClient.invalidateQueries({ queryKey: ["dashboard"] });
   };
 
+  const handleQuickComplete = async (id: string) => {
+    await clearanceApi.completeTransport(id);
+    queryClient.invalidateQueries({ queryKey: ["transport"] });
+    queryClient.invalidateQueries({ queryKey: ["discharges"] });
+    queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    queryClient.invalidateQueries({ queryKey: ["ai"] });
+  };
+
   const openModal = (rec: TransportRequest) => {
     setSelected(rec);
     setMode(rec.transport_mode);
@@ -167,6 +175,12 @@ export function TransportPage() {
                             <Button size="sm" variant="outline" onClick={() => handleClaim(rec.clearance_task)}>
                               <Hand className="h-3.5 w-3.5" />
                               Claim
+                            </Button>
+                          )}
+                          {rec.status !== "COMPLETED" && (
+                            <Button size="sm" variant="secondary" onClick={() => handleQuickComplete(rec.id)}>
+                              <CheckCircle2 className="h-3.5 w-3.5 text-teal-300" />
+                              Quick Clear
                             </Button>
                           )}
                           <Button size="sm" onClick={() => openModal(rec)}>
