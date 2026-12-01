@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useAuthStore } from "@/store/authStore";
 import { AppLayout } from "@/layouts/AppLayout";
 import { LoginPage } from "@/pages/LoginPage";
+import { LandingShowcasePage } from "@/pages/LandingShowcasePage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { PatientsPage } from "@/pages/PatientsPage";
 import { PatientRegisterPage } from "@/pages/PatientRegisterPage";
@@ -46,6 +47,7 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <Routes>
+          <Route path="/welcome" element={<LandingShowcasePage />} />
           <Route path="/login" element={<LoginPage initialMode="login" />} />
           <Route path="/register" element={<LoginPage initialMode="register" />} />
           <Route

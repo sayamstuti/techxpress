@@ -7,22 +7,31 @@ import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Activity,
+  Ambulance,
+  ArrowDown,
   ArrowRight,
   Building2,
   CheckCircle2,
+  CreditCard,
+  HeartPulse,
   Lock,
   Mail,
   Phone,
+  Pill,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
+  Stethoscope,
   User as UserIcon,
   UserPlus,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { authApi } from "@/services/endpoints";
 import { getApiErrorMessage } from "@/services/api";
 import { useAuthStore } from "@/store/authStore";
 import { Button } from "@/components/ui/Primitives";
 import { PulseBeacon } from "@/components/ui/MotionPrimitives";
+import { InteractiveSceneStage, PlatformShowcaseSection } from "@/components/Showcase3DGallery";
 
 const loginSchema = z.object({
   email: z.string().email("Enter a valid email address"),
@@ -51,14 +60,14 @@ type LoginForm = z.infer<typeof loginSchema>;
 type RegisterForm = z.infer<typeof registerSchema>;
 
 const DEMO_ACCOUNTS = [
-  { label: "Doctor", email: "doctor@dischargeflow.ai" },
-  { label: "Hospital Admin", email: "admin@dischargeflow.ai" },
-  { label: "Billing Staff", email: "billing@dischargeflow.ai" },
-  { label: "Pharmacist", email: "pharmacy@dischargeflow.ai" },
-  { label: "Nurse", email: "nurse@dischargeflow.ai" },
-  { label: "Transport", email: "transport@dischargeflow.ai" },
-  { label: "Auditor", email: "auditor@dischargeflow.ai" },
-  { label: "Super Admin", email: "superadmin@dischargeflow.ai" },
+  { label: "Doctor", email: "doctor@dischargeflow.ai", icon: Stethoscope },
+  { label: "Hospital Admin", email: "admin@dischargeflow.ai", icon: Building2 },
+  { label: "Billing Staff", email: "billing@dischargeflow.ai", icon: CreditCard },
+  { label: "Pharmacist", email: "pharmacy@dischargeflow.ai", icon: Pill },
+  { label: "Nurse", email: "nurse@dischargeflow.ai", icon: HeartPulse },
+  { label: "Transport", email: "transport@dischargeflow.ai", icon: Ambulance },
+  { label: "Auditor", email: "auditor@dischargeflow.ai", icon: ShieldCheck },
+  { label: "Super Admin", email: "superadmin@dischargeflow.ai", icon: Sparkles },
 ];
 
 export function LoginPage({ initialMode = "login" }: { initialMode?: "login" | "register" }) {
@@ -156,118 +165,147 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: "login" | "
   };
 
   return (
-    <div className="flex min-h-screen bg-navy-950">
-      {/* Left 3D Visual Showcase */}
-      <div className="relative hidden flex-1 flex-col justify-between overflow-hidden bg-navy-950 p-10 text-white lg:flex">
-        <motion.img
-          src="/images/hero-hospital-3d.jpg"
-          alt="DischargeFlow 3D Smart Hospital Command Center"
-          initial={{ scale: 1.06, opacity: 0.4 }}
-          animate={{ scale: [1.02, 1.06, 1.02], opacity: 0.72 }}
-          transition={{ scale: { repeat: Infinity, duration: 16, ease: "easeInOut" }, opacity: { duration: 1.1 } }}
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
-        />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-navy-950 via-navy-950/70 to-navy-950/50" />
-
-        <div className="relative z-10 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-500 shadow-lg shadow-teal-500/30">
-              <Activity className="h-6 w-6 text-white" />
-            </div>
-            <div>
-              <div className="text-xl font-bold tracking-tight">DischargeFlow AI</div>
-              <div className="text-xs font-medium text-teal-300">TX-HSM-03 Clinical Operations Platform</div>
-            </div>
-          </div>
-          <div className="rounded-full border border-teal-400/30 bg-navy-900/75 px-3 py-1.5 backdrop-blur-md">
-            <PulseBeacon color="teal" label="Live Telemetry Sync" />
-          </div>
-        </div>
-
-        <div className="relative z-10 max-w-xl space-y-6">
+    <div className="min-h-screen bg-navy-950">
+      <div className="flex min-h-screen flex-col lg:flex-row">
+        {/* Left Interactive 3D Multi-Scene Showcase */}
+        <div className="relative hidden flex-1 flex-col justify-between overflow-hidden bg-gradient-to-br from-navy-950 via-navy-900 to-teal-950/80 p-8 text-white lg:flex xl:p-10">
+          {/* Ambient glow orbs */}
           <motion.div
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-          >
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-400/30 bg-teal-500/15 px-3 py-1 text-xs font-semibold text-teal-200 backdrop-blur">
-              <Sparkles className="h-3.5 w-3.5" />
-              Next-Gen Hospital Flow Automation
-            </span>
-            <h1 className="mt-4 text-4xl font-extrabold leading-tight tracking-tight">
-              Eliminate Discharge Bottlenecks & Accelerate Bed Turnover.
-            </h1>
-            <p className="mt-3 text-base text-slate-200/90">
-              Coordinate physician readiness, Billing, Pharmacy, Nursing, and Transport clearances in real time with
-              explainable SHAP delay risk and PM4Py process intelligence.
-            </p>
-          </motion.div>
+            animate={{ x: [0, 26, 0], y: [0, -16, 0], opacity: [0.22, 0.4, 0.22] }}
+            transition={{ repeat: Infinity, duration: 12, ease: "easeInOut" }}
+            className="pointer-events-none absolute -left-20 top-12 h-72 w-72 rounded-full bg-teal-500/20 blur-3xl"
+          />
 
-          {/* Floating 3D Glass Telemetry Cards */}
-          <div className="grid grid-cols-3 gap-3.5">
-            {[
-              { title: "4-Dept Sync", sub: "Parallel SLA automation", metric: "Real-Time" },
-              { title: "SHAP + XGBoost", sub: "Explainable risk score", metric: "0.85 AUC" },
-              { title: "Clinical Gate", sub: "MD holds enforced", metric: "100% Safe" },
-            ].map((card, i) => (
-              <motion.div
-                key={card.title}
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.2 + i * 0.1 }}
-                whileHover={{ y: -4 }}
-                className="rounded-xl border border-white/15 bg-navy-900/65 p-4 backdrop-blur-md shadow-xl"
+          <div className="relative z-10 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-500 shadow-lg shadow-teal-500/30">
+                <Activity className="h-6 w-6 text-white" />
+              </div>
+              <div>
+                <div className="text-xl font-bold tracking-tight">DischargeFlow AI</div>
+                <div className="text-xs font-medium text-teal-300">TX-HSM-03 Clinical Operations Platform</div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Link
+                to="/welcome"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur transition hover:bg-white/20"
               >
-                <div className="text-lg font-extrabold text-teal-300">{card.metric}</div>
-                <div className="mt-0.5 text-xs font-bold text-white">{card.title}</div>
-                <div className="mt-0.5 text-[11px] text-slate-300">{card.sub}</div>
-              </motion.div>
-            ))}
+                <Sparkles className="h-3.5 w-3.5 text-teal-300" />
+                3D Tour
+              </Link>
+              <div className="rounded-full border border-teal-400/30 bg-navy-900/75 px-3 py-1.5 backdrop-blur-md">
+                <PulseBeacon color="teal" label="Live Telemetry Sync" />
+              </div>
+            </div>
+          </div>
+
+          <div className="relative z-10 mx-auto my-6 w-full max-w-2xl space-y-5">
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55 }}
+            >
+              <h1 className="text-3xl font-extrabold leading-tight tracking-tight xl:text-4xl">
+                Eliminate Discharge Bottlenecks &{" "}
+                <span className="bg-gradient-to-r from-teal-300 to-sky-300 bg-clip-text text-transparent">
+                  Accelerate Bed Turnover.
+                </span>
+              </h1>
+              <p className="mt-2 text-sm text-slate-300">
+                Coordinate physician readiness, Billing, Pharmacy, Nursing, and Transport clearances with explainable
+                SHAP delay risk and PM4Py process intelligence.
+              </p>
+            </motion.div>
+
+            {/* Live Auto-Cycling 8-Scene 3D Stage */}
+            <InteractiveSceneStage />
+
+            {/* Floating 3D Glass Telemetry Cards */}
+            <div className="grid grid-cols-3 gap-3">
+              {[
+                { title: "4-Dept Sync", sub: "Parallel SLA automation", metric: "Real-Time" },
+                { title: "SHAP + XGBoost", sub: "Explainable risk score", metric: "0.85 AUC" },
+                { title: "Clinical Gate", sub: "MD holds enforced", metric: "100% Safe" },
+              ].map((card, i) => (
+                <motion.div
+                  key={card.title}
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.2 + i * 0.08 }}
+                  whileHover={{ y: -3 }}
+                  className="rounded-xl border border-white/15 bg-navy-900/65 p-3.5 shadow-xl backdrop-blur-md"
+                >
+                  <div className="text-base font-extrabold text-teal-300">{card.metric}</div>
+                  <div className="mt-0.5 text-xs font-bold text-white">{card.title}</div>
+                  <div className="mt-0.5 text-[11px] text-slate-300">{card.sub}</div>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+
+          <div className="relative z-10 flex items-center justify-between text-xs text-slate-300/85">
+            <a
+              href="#showcase-gallery"
+              className="inline-flex items-center gap-1.5 font-semibold text-teal-300 hover:underline"
+            >
+              <ArrowDown className="h-3.5 w-3.5" />
+              Explore Full 8-Scene 3D Gallery Below
+            </a>
+            <span className="font-mono text-teal-300">HIPAA RBAC • JWT</span>
           </div>
         </div>
 
-        <div className="relative z-10 flex items-center justify-between text-xs text-slate-300/80">
-          <span>Clinical Safety Rule: AI operational estimates never override physician clinical holds.</span>
-          <span className="font-mono text-teal-300">HIPAA RBAC • JWT</span>
-        </div>
-      </div>
-
-      {/* Right Auth & Registration Panel */}
-      <div className="flex w-full items-center justify-center bg-slate-50 p-6 lg:w-[540px] lg:shrink-0">
-        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 shadow-2xl">
-          {/* Segmented Mode Switcher: Sign In vs Register */}
-          <div className="mb-6 grid grid-cols-2 rounded-xl bg-slate-100 p-1">
-            <button
-              type="button"
-              onClick={() => {
-                setMode("login");
-                setServerError(null);
-              }}
-              className={`flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold transition ${
-                mode === "login"
-                  ? "bg-navy-900 text-white shadow"
-                  : "text-slate-600 hover:text-navy-900"
-              }`}
-            >
-              <Lock className="h-4 w-4" />
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMode("register");
-                setServerError(null);
-              }}
-              className={`flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold transition ${
-                mode === "register"
-                  ? "bg-teal-600 text-white shadow"
-                  : "text-slate-600 hover:text-navy-900"
-              }`}
-            >
-              <UserPlus className="h-4 w-4" />
-              Register
-            </button>
-          </div>
+        {/* Right Auth & Registration Panel */}
+        <div className="flex w-full items-center justify-center bg-gradient-to-b from-slate-100 to-slate-50 p-6 lg:w-[540px] lg:shrink-0">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200/90 bg-white p-7 shadow-2xl shadow-navy-950/15">
+            {/* Segmented Mode Switcher: Sign In vs Register with spring indicator */}
+            <div className="mb-6 grid grid-cols-2 rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("login");
+                  setServerError(null);
+                }}
+                className={`relative flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold transition ${
+                  mode === "login" ? "text-white" : "text-slate-600 hover:text-navy-900"
+                }`}
+              >
+                {mode === "login" && (
+                  <motion.span
+                    layoutId="auth-mode-pill"
+                    transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                    className="absolute inset-0 rounded-lg bg-navy-900 shadow"
+                  />
+                )}
+                <span className="relative z-10 flex items-center gap-2">
+                  <Lock className="h-4 w-4" />
+                  Sign In
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("register");
+                  setServerError(null);
+                }}
+                className={`relative flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold transition ${
+                  mode === "register" ? "text-white" : "text-slate-600 hover:text-navy-900"
+                }`}
+              >
+                {mode === "register" && (
+                  <motion.span
+                    layoutId="auth-mode-pill"
+                    transition={{ type: "spring", stiffness: 380, damping: 30 }}
+                    className="absolute inset-0 rounded-lg bg-teal-600 shadow"
+                  />
+                )}
+                <span className="relative z-10 flex items-center gap-2">
+                  <UserPlus className="h-4 w-4" />
+                  Register
+                </span>
+              </button>
+            </div>
 
           {serverError && (
             <div className="mb-4 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
@@ -352,16 +390,20 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: "login" | "
                     Quick Demo Role Credentials (Synthetic)
                   </div>
                   <div className="grid grid-cols-2 gap-2">
-                    {DEMO_ACCOUNTS.map((acc) => (
-                      <button
-                        key={acc.email}
-                        type="button"
-                        onClick={() => fillDemo(acc.email)}
-                        className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-left text-xs font-medium text-navy-800 transition hover:border-teal-400 hover:bg-teal-50"
-                      >
-                        {acc.label}
-                      </button>
-                    ))}
+                    {DEMO_ACCOUNTS.map((acc) => {
+                      const RoleIcon = acc.icon;
+                      return (
+                        <button
+                          key={acc.email}
+                          type="button"
+                          onClick={() => fillDemo(acc.email)}
+                          className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-left text-xs font-medium text-navy-800 transition hover:border-teal-400 hover:bg-teal-50"
+                        >
+                          <RoleIcon className="h-3.5 w-3.5 shrink-0 text-teal-600" />
+                          <span className="truncate">{acc.label}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </motion.div>
@@ -541,6 +583,12 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: "login" | "
             )}
           </AnimatePresence>
         </div>
+      </div>
+      </div>
+
+      {/* Interactive 8-Scene 3D Landing Showcase Below the Auth Gate */}
+      <div id="showcase-gallery">
+        <PlatformShowcaseSection onStartAuth={() => window.scrollTo({ top: 0, behavior: "smooth" })} />
       </div>
     </div>
   );

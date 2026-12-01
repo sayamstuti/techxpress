@@ -305,11 +305,11 @@ export function AppLayout() {
 
             <button
               type="button"
-              onClick={() => navigate("/reports")}
+              onClick={() => navigate("/welcome")}
               className="hidden items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-navy-800 hover:bg-slate-50 sm:flex"
             >
               <BarChart3 className="h-3.5 w-3.5 text-teal-600" />
-              Reports
+              3D Showcase
             </button>
           </div>
         </header>

@@ -10,9 +10,12 @@ test.describe("DischargeFlow AI End-to-End Journeys", () => {
     });
     const uniqueEmail = `e2e.doc.${Date.now()}@metrogeneral.org`;
 
-    // 1. Open /login and switch to Register tab
-    await page.goto("/login");
-    await expect(page.getByText("Welcome back")).toBeVisible();
+    // 0. Check public 3D Landing Showcase (/welcome) -> Launch Workspace -> /login
+    await page.goto("/welcome");
+    await expect(page.getByText(/Zero Discharge Bottlenecks/i)).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(/Complete 3D Architectural Digital Twin Showcase/i)).toBeVisible();
+    await page.getByRole("button", { name: "Launch Workspace" }).click();
+    await expect(page.getByText("Welcome back")).toBeVisible({ timeout: 10000 });
     await page.getByRole("button", { name: "Register" }).first().click();
     await expect(page.getByText("Create Staff Account")).toBeVisible();
 
