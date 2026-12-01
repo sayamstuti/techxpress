@@ -425,3 +425,95 @@ class DischargeWorkflowService:
             },
         )
         return case
+
+    @staticmethod
+    def get_case_timeline(case: DischargeCase) -> list[dict]:
+        events: list[dict] = []
+        adm = case.admission
+        events.append(
+            {
+                "id": f"adm-{adm.id}",
+                "timestamp": adm.admitted_at.isoformat(),
+                "category": "ADMISSION",
+                "title": "Patient Admitted",
+                "detail": f"Admitted to {adm.ward.name} ({adm.bed.bed_number if adm.bed else 'Unassigned Bed'})",
+                "actor": adm.attending_doctor.full_name if adm.attending_doctor else "Admitting Team",
+                "severity": "info",
+            }
+        )
+        events.append(
+            {
+                "id": f"ready-{case.id}",
+                "timestamp": case.medical_ready_at.isoformat(),
+                "category": "CLINICAL",
+                "title": "Medical Ready Authorized",
+                "detail": case.discharge_summary_notes or "Physician signed medical readiness; 4 clearances launched.",
+                "actor": case.authorized_by_doctor.full_name if case.authorized_by_doctor else "Attending Physician",
+                "severity": "success",
+            }
+        )
+        for dec in case.clinical_decisions.select_related("doctor").all():
+            if dec.decision_type == ClinicalDecisionLog.DecisionType.MEDICAL_READY:
+                continue
+            events.append(
+                {
+                    "id": f"dec-{dec.id}",
+                    "timestamp": dec.created_at.isoformat(),
+                    "category": "CLINICAL_DECISION",
+                    "title": dec.decision_type.replace("_", " ").title(),
+                    "detail": dec.notes,
+                    "actor": dec.doctor.full_name if dec.doctor else "Physician",
+                    "severity": "danger" if dec.decision_type == ClinicalDecisionLog.DecisionType.HOLD_PLACED else "success",
+                }
+            )
+        for task in case.clearance_tasks.select_related("assigned_to").all():
+            if task.started_at:
+                events.append(
+                    {
+                        "id": f"start-{task.id}",
+                        "timestamp": task.started_at.isoformat(),
+                        "category": task.task_type,
+                        "title": f"{task.task_type.title()} Clearance Started",
+                        "detail": task.notes or f"SLA {task.sla_minutes} min window",
+                        "actor": task.assigned_to.full_name if task.assigned_to else f"{task.task_type.title()} Desk",
+                        "severity": "info",
+                    }
+                )
+            if task.completed_at:
+                events.append(
+                    {
+                        "id": f"done-{task.id}",
+                        "timestamp": task.completed_at.isoformat(),
+                        "category": task.task_type,
+                        "title": f"{task.task_type.title()} Cleared",
+                        "detail": task.notes or "Department clearance completed.",
+                        "actor": task.assigned_to.full_name if task.assigned_to else f"{task.task_type.title()} Desk",
+                        "severity": "success",
+                    }
+                )
+        if case.departed_at:
+            events.append(
+                {
+                    "id": f"depart-{case.id}",
+                    "timestamp": case.departed_at.isoformat(),
+                    "category": "DEPARTURE",
+                    "title": "Physical Patient Departure Confirmed",
+                    "detail": f"Destination: {case.discharge_destination}",
+                    "actor": case.departure_confirmed_by.full_name if case.departure_confirmed_by else "Exit Team",
+                    "severity": "success",
+                }
+            )
+        if case.bed_released_at:
+            events.append(
+                {
+                    "id": f"bed-{case.id}",
+                    "timestamp": case.bed_released_at.isoformat(),
+                    "category": "BED_TURNOVER",
+                    "title": "Bed Released to Turnover",
+                    "detail": f"Bed transitioned after verified patient exit",
+                    "actor": "Nursing / Bed Control",
+                    "severity": "info",
+                }
+            )
+        events.sort(key=lambda item: item["timestamp"])
+        return events

@@ -1,11 +1,12 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { CheckCircle2, HeartPulse } from "lucide-react";
+import { CheckCircle2, Hand, HeartPulse } from "lucide-react";
 import { clearanceApi } from "@/services/endpoints";
 import { getApiErrorMessage } from "@/services/api";
 import { useAuthStore } from "@/store/authStore";
 import { Button, Card, EmptyState, LoadingState, Modal, PageHeader, StatusBadge } from "@/components/ui/Primitives";
+import { AnimatedFilterTabs, Glass3DHero } from "@/components/ui/MotionPrimitives";
 import { formatDateTime } from "@/utils/format";
 import type { NursingRecord } from "@/types";
 
@@ -15,6 +16,7 @@ export function NursingClearancePage() {
   const user = useAuthStore((s) => s.user);
   const canEdit = ["SUPER_ADMIN", "NURSE"].includes(user?.role_name || "");
 
+  const [statusTab, setStatusTab] = useState("ALL");
   const [selected, setSelected] = useState<NursingRecord | null>(null);
   const [ivRemoved, setIvRemoved] = useState(false);
   const [vitalsStable, setVitalsStable] = useState(false);
@@ -27,8 +29,28 @@ export function NursingClearancePage() {
 
   const { data, isLoading } = useQuery({
     queryKey: ["nursing"],
-    queryFn: () => clearanceApi.nursingList(),
+    queryFn: () => clearanceApi.nursingList({ page_size: "100" }),
   });
+
+  const rows = data?.results || [];
+  const filteredRows = useMemo(
+    () => (statusTab === "ALL" ? rows : rows.filter((r) => r.task_status === statusTab)),
+    [rows, statusTab]
+  );
+
+  const stats = useMemo(() => {
+    const vitalsPending = rows.filter((r) => !r.vitals_stable).length;
+    const overdue = rows.filter((r) => r.task_status === "OVERDUE").length;
+    const completed = rows.filter((r) => r.task_status === "COMPLETED").length;
+    return { total: rows.length, vitalsPending, overdue, completed };
+  }, [rows]);
+
+  const handleClaim = async (taskId: string) => {
+    await clearanceApi.claim(taskId);
+    queryClient.invalidateQueries({ queryKey: ["nursing"] });
+    queryClient.invalidateQueries({ queryKey: ["discharges"] });
+    queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+  };
 
   const openModal = (rec: NursingRecord) => {
     setSelected(rec);
@@ -73,11 +95,39 @@ export function NursingClearancePage() {
         description="Verify final vitals, IV line removal, discharge education, and belongings return."
       />
 
+      <Glass3DHero
+        imageSrc="/images/nursing-station-3d.jpg"
+        imageAlt="Nursing Station Bedside Telemetry"
+        badge="Bedside Nursing Command Station"
+        badgeColor="emerald"
+        title="Vitals Verification & Patient Education Desk"
+        description="Confirm hemodynamic stability, peripheral IV removal, discharge teaching, and belongings sign-off."
+        metrics={[
+          { label: "Total Cases", value: stats.total },
+          { label: "Vitals Needed", value: stats.vitalsPending, accent: "text-amber-300" },
+          { label: "Overdue SLA", value: stats.overdue, accent: stats.overdue > 0 ? "text-rose-300" : "text-teal-300" },
+          { label: "Cleared", value: stats.completed, accent: "text-emerald-300" },
+        ]}
+      />
+
+      <AnimatedFilterTabs
+        layoutId="nursing-filter"
+        active={statusTab}
+        onChange={setStatusTab}
+        tabs={[
+          { id: "ALL", label: "All Nursing Tasks", count: rows.length },
+          { id: "PENDING", label: "Pending", count: rows.filter((r) => r.task_status === "PENDING").length },
+          { id: "IN_PROGRESS", label: "In Progress", count: rows.filter((r) => r.task_status === "IN_PROGRESS").length },
+          { id: "OVERDUE", label: "Overdue", count: stats.overdue },
+          { id: "COMPLETED", label: "Completed", count: stats.completed },
+        ]}
+      />
+
       <Card>
         {isLoading ? (
           <LoadingState />
-        ) : !data?.results.length ? (
-          <div className="p-6"><EmptyState title="No nursing clearance tasks" /></div>
+        ) : !filteredRows.length ? (
+          <div className="p-6"><EmptyState title="No nursing clearance tasks in this filter" /></div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -86,13 +136,13 @@ export function NursingClearancePage() {
                   <th className="px-5 py-3">Case #</th>
                   <th className="px-4 py-3">Patient</th>
                   <th className="px-4 py-3">Ward / Bed</th>
-                  <th className="px-4 py-3">Preparation Status</th>
+                  <th className="px-4 py-3">Preparation Telemetry</th>
                   <th className="px-4 py-3">Task Status</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {data.results.map((rec) => (
+                {filteredRows.map((rec) => (
                   <tr key={rec.id} className="hover:bg-slate-50/70">
                     <td className="px-5 py-3">
                       <button
@@ -108,9 +158,18 @@ export function NursingClearancePage() {
                       <div className="text-xs text-slate-500">{rec.patient_mrn}</div>
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-600">{rec.ward_name} • {rec.bed_number || "—"}</td>
-                    <td className="px-4 py-3 text-xs text-slate-600">
-                      IV: {rec.iv_lines_removed ? "Done" : "Pending"} • Vitals: {rec.vitals_stable ? "Stable" : "Check"} • Teach:{" "}
-                      {rec.discharge_instructions_given ? "Done" : "Pending"}
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap gap-1.5 text-[11px]">
+                        <span className={`rounded px-1.5 py-0.5 font-semibold ${rec.iv_lines_removed ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
+                          IV {rec.iv_lines_removed ? "✓" : "•"}
+                        </span>
+                        <span className={`rounded px-1.5 py-0.5 font-semibold ${rec.vitals_stable ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+                          Vitals {rec.vitals_stable ? "✓" : "•"}
+                        </span>
+                        <span className={`rounded px-1.5 py-0.5 font-semibold ${rec.discharge_instructions_given ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
+                          Teach {rec.discharge_instructions_given ? "✓" : "•"}
+                        </span>
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <StatusBadge status={rec.task_status} />
@@ -118,10 +177,18 @@ export function NursingClearancePage() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       {canEdit ? (
-                        <Button size="sm" onClick={() => openModal(rec)}>
-                          <HeartPulse className="h-3.5 w-3.5" />
-                          Prepare Patient
-                        </Button>
+                        <div className="inline-flex items-center gap-2">
+                          {rec.task_status === "PENDING" && (
+                            <Button size="sm" variant="outline" onClick={() => handleClaim(rec.clearance_task)}>
+                              <Hand className="h-3.5 w-3.5" />
+                              Claim
+                            </Button>
+                          )}
+                          <Button size="sm" onClick={() => openModal(rec)}>
+                            <HeartPulse className="h-3.5 w-3.5" />
+                            Prepare Patient
+                          </Button>
+                        </div>
                       ) : (
                         <span className="text-xs text-slate-400">Nurse Only</span>
                       )}

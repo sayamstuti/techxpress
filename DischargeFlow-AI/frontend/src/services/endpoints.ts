@@ -107,6 +107,21 @@ export const dischargeApi = {
     api.post<DischargeCase>(`/discharges/${id}/confirm-departure/`).then((r) => r.data),
   releaseBed: (id: string, target_bed_status = "CLEANING") =>
     api.post<DischargeCase>(`/discharges/${id}/release-bed/`, { target_bed_status }).then((r) => r.data),
+  timeline: (id: string) =>
+    api
+      .get<{
+        case_number: string;
+        events: Array<{
+          id: string;
+          timestamp: string;
+          category: string;
+          title: string;
+          detail: string;
+          actor: string;
+          severity: string;
+        }>;
+      }>(`/discharges/${id}/timeline/`)
+      .then((r) => r.data),
 };
 
 export const clearanceApi = {
@@ -114,6 +129,7 @@ export const clearanceApi = {
     api.get<PaginatedResponse<ClearanceTask>>("/clearances/", { params }).then((r) => r.data),
   updateStatus: (id: string, data: Record<string, unknown>) =>
     api.post<ClearanceTask>(`/clearances/${id}/update-status/`, data).then((r) => r.data),
+  claim: (id: string) => api.post<ClearanceTask>(`/clearances/${id}/claim/`).then((r) => r.data),
   checkOverdue: () => api.post<{ flagged_overdue: number }>("/clearances/check-overdue/").then((r) => r.data),
   bulkEscalate: () => api.post<{ escalated_count: number; timestamp: string }>("/clearances/bulk-escalate/").then((r) => r.data),
   billingList: (params?: Record<string, string>) =>
@@ -172,6 +188,7 @@ export const analyticsApi = {
     pharmacy_speedup_pct: number;
     surge_load_pct: number;
   }) => api.post<Record<string, any>>("/ai/simulate/", params).then((r) => r.data),
+  batchTriage: () => api.post<Record<string, any>>("/ai/batch-triage/").then((r) => r.data),
   trainModels: () => api.post("/ai/model-performance/").then((r) => r.data),
 };
 

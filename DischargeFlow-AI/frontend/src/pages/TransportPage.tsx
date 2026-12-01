@@ -1,13 +1,12 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
-import { Ambulance, CheckCircle2 } from "lucide-react";
+import { Ambulance, CheckCircle2, Hand } from "lucide-react";
 import { clearanceApi } from "@/services/endpoints";
 import { getApiErrorMessage } from "@/services/api";
 import { useAuthStore } from "@/store/authStore";
 import { Button, Card, EmptyState, LoadingState, Modal, PageHeader, StatusBadge } from "@/components/ui/Primitives";
-import { MotionFadeIn, PulseBeacon } from "@/components/ui/MotionPrimitives";
+import { AnimatedFilterTabs, Glass3DHero } from "@/components/ui/MotionPrimitives";
 import { formatDateTime } from "@/utils/format";
 import type { TransportRequest } from "@/types";
 
@@ -17,6 +16,7 @@ export function TransportPage() {
   const user = useAuthStore((s) => s.user);
   const canEdit = ["SUPER_ADMIN", "TRANSPORT_STAFF"].includes(user?.role_name || "");
 
+  const [statusTab, setStatusTab] = useState("ALL");
   const [selected, setSelected] = useState<TransportRequest | null>(null);
   const [mode, setMode] = useState("WHEELCHAIR");
   const [status, setStatus] = useState("COMPLETED");
@@ -27,8 +27,30 @@ export function TransportPage() {
 
   const { data, isLoading } = useQuery({
     queryKey: ["transport"],
-    queryFn: () => clearanceApi.transportList(),
+    queryFn: () => clearanceApi.transportList({ page_size: "100" }),
   });
+
+  const rows = data?.results || [];
+  const filteredRows = useMemo(
+    () => (statusTab === "ALL" ? rows : rows.filter((r) => r.status === statusTab)),
+    [rows, statusTab]
+  );
+  const stats = useMemo(
+    () => ({
+      total: rows.length,
+      requested: rows.filter((r) => r.status === "REQUESTED").length,
+      active: rows.filter((r) => ["DISPATCHED", "IN_TRANSIT", "ARRIVED_EXIT"].includes(r.status)).length,
+      completed: rows.filter((r) => r.status === "COMPLETED").length,
+    }),
+    [rows]
+  );
+
+  const handleClaim = async (taskId: string) => {
+    await clearanceApi.claim(taskId);
+    queryClient.invalidateQueries({ queryKey: ["transport"] });
+    queryClient.invalidateQueries({ queryKey: ["discharges"] });
+    queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+  };
 
   const openModal = (rec: TransportRequest) => {
     setSelected(rec);
@@ -69,39 +91,38 @@ export function TransportPage() {
         description="Dispatch wheelchairs, stretchers, or ambulances and coordinate exit arrival."
       />
 
-      {/* 3D Glass Departure Bay Hero */}
-      <MotionFadeIn>
-        <div className="relative overflow-hidden rounded-2xl border border-navy-800 bg-navy-950 text-white shadow-lg">
-          <div className="grid grid-cols-1 lg:grid-cols-12">
-            <div className="relative z-10 flex flex-col justify-center p-6 lg:col-span-7">
-              <div className="inline-flex w-fit items-center gap-2 rounded-full border border-teal-400/30 bg-teal-500/15 px-3 py-1 text-xs font-semibold text-teal-200">
-                <PulseBeacon color="teal" />
-                Live Exit Bay & Escort Dispatch
-              </div>
-              <h2 className="mt-2.5 text-xl font-bold">Smart Departure Canopy & Mobility Coordination</h2>
-              <p className="mt-1 text-xs text-slate-300">
-                Coordinate wheelchair, stretcher, and ambulance transfers to prevent last-mile departure delays.
-              </p>
-            </div>
-            <div className="relative min-h-[160px] overflow-hidden lg:col-span-5">
-              <motion.img
-                src="/images/ambulance-transport-3d.jpg"
-                alt="3D Hospital Departure Bay"
-                animate={{ scale: [1, 1.03, 1] }}
-                transition={{ repeat: Infinity, duration: 10, ease: "easeInOut" }}
-                className="h-full w-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-r from-navy-950 via-navy-950/30 to-transparent" />
-            </div>
-          </div>
-        </div>
-      </MotionFadeIn>
+      <Glass3DHero
+        imageSrc="/images/ambulance-transport-3d.jpg"
+        imageAlt="3D Hospital Departure Bay"
+        badge="Live Exit Bay & Escort Dispatch"
+        title="Smart Departure Canopy & Mobility Coordination"
+        description="Coordinate wheelchair, stretcher, and ambulance transfers to prevent last-mile departure delays."
+        metrics={[
+          { label: "Total Requests", value: stats.total },
+          { label: "Requested", value: stats.requested, accent: "text-amber-300" },
+          { label: "En Route", value: stats.active, accent: "text-sky-300" },
+          { label: "Completed", value: stats.completed, accent: "text-emerald-300" },
+        ]}
+      />
+
+      <AnimatedFilterTabs
+        layoutId="transport-filter"
+        active={statusTab}
+        onChange={setStatusTab}
+        tabs={[
+          { id: "ALL", label: "All Dispatches", count: rows.length },
+          { id: "REQUESTED", label: "Requested", count: stats.requested },
+          { id: "DISPATCHED", label: "Dispatched", count: rows.filter((r) => r.status === "DISPATCHED").length },
+          { id: "IN_TRANSIT", label: "In Transit", count: rows.filter((r) => r.status === "IN_TRANSIT").length },
+          { id: "COMPLETED", label: "Completed", count: stats.completed },
+        ]}
+      />
 
       <Card>
         {isLoading ? (
           <LoadingState />
-        ) : !data?.results.length ? (
-          <div className="p-6"><EmptyState title="No transport requests" /></div>
+        ) : !filteredRows.length ? (
+          <div className="p-6"><EmptyState title="No transport requests in this filter" /></div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -116,7 +137,7 @@ export function TransportPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {data.results.map((rec) => (
+                {filteredRows.map((rec) => (
                   <tr key={rec.id} className="hover:bg-slate-50/70">
                     <td className="px-5 py-3">
                       <button
@@ -141,10 +162,18 @@ export function TransportPage() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       {canEdit ? (
-                        <Button size="sm" onClick={() => openModal(rec)}>
-                          <Ambulance className="h-3.5 w-3.5" />
-                          Update Dispatch
-                        </Button>
+                        <div className="inline-flex items-center gap-2">
+                          {rec.task_status === "PENDING" && (
+                            <Button size="sm" variant="outline" onClick={() => handleClaim(rec.clearance_task)}>
+                              <Hand className="h-3.5 w-3.5" />
+                              Claim
+                            </Button>
+                          )}
+                          <Button size="sm" onClick={() => openModal(rec)}>
+                            <Ambulance className="h-3.5 w-3.5" />
+                            Update Dispatch
+                          </Button>
+                        </div>
                       ) : (
                         <span className="text-xs text-slate-400">Transport Staff Only</span>
                       )}

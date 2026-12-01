@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { AlertCircle, ArrowRight, BrainCircuit, Clock, Cpu, Lightbulb, RefreshCw } from "lucide-react";
+import { AlertCircle, ArrowRight, BrainCircuit, Clock, Cpu, Lightbulb, RefreshCw, Zap } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -29,7 +29,10 @@ export function AIAnalyticsPage() {
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const isAdmin = ["SUPER_ADMIN", "HOSPITAL_ADMIN"].includes(user?.role_name || "");
+  const canTriage = ["SUPER_ADMIN", "HOSPITAL_ADMIN", "DOCTOR", "NURSE"].includes(user?.role_name || "");
   const [training, setTraining] = useState(false);
+  const [triaging, setTriaging] = useState(false);
+  const [triageResult, setTriageResult] = useState<Record<string, any> | null>(null);
 
   const { data: overview, isLoading } = useQuery({
     queryKey: ["ai", "overview"],
@@ -51,6 +54,18 @@ export function AIAnalyticsPage() {
     }
   };
 
+  const handleBatchTriage = async () => {
+    setTriaging(true);
+    try {
+      const res = await analyticsApi.batchTriage();
+      setTriageResult(res);
+      queryClient.invalidateQueries({ queryKey: ["ai"] });
+      queryClient.invalidateQueries({ queryKey: ["discharges"] });
+    } finally {
+      setTriaging(false);
+    }
+  };
+
   if (isLoading || !overview) return <LoadingState message="Loading AI bottleneck & PM4Py process analytics..." />;
 
   const {
@@ -69,14 +84,70 @@ export function AIAnalyticsPage() {
         title="AI Bottleneck Analyzer & Process Mining"
         description="Operational delay-risk prediction, SHAP feature attribution, estimated vs actual completion times, and live recommendations."
         actions={
-          isAdmin && (
-            <Button variant="outline" onClick={handleRetrain} loading={training}>
-              <RefreshCw className="h-4 w-4" />
-              Retrain & Benchmark ML Models
-            </Button>
-          )
+          <div className="flex flex-wrap items-center gap-2">
+            {canTriage && (
+              <Button onClick={handleBatchTriage} loading={triaging}>
+                <Zap className="h-4 w-4" />
+                Run Batch AI Triage
+              </Button>
+            )}
+            {isAdmin && (
+              <Button variant="outline" onClick={handleRetrain} loading={training}>
+                <RefreshCw className="h-4 w-4" />
+                Retrain & Benchmark ML Models
+              </Button>
+            )}
+          </div>
         }
       />
+
+      {triageResult && (
+        <MotionFadeIn>
+          <Card className="border-teal-200 bg-gradient-to-r from-navy-950 via-navy-900 to-teal-950 p-5 text-white">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-xs font-semibold uppercase tracking-wider text-teal-300">
+                  Live AI Priority Triage Sweep
+                </div>
+                <div className="mt-0.5 text-base font-bold">
+                  Rescored {triageResult.rescored_count} Active Discharge Case(s)
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2 text-xs">
+                <span className="rounded-lg bg-rose-500/20 px-2.5 py-1 font-bold text-rose-200">
+                  CRITICAL: {triageResult.risk_distribution?.CRITICAL ?? 0}
+                </span>
+                <span className="rounded-lg bg-amber-500/20 px-2.5 py-1 font-bold text-amber-200">
+                  HIGH: {triageResult.risk_distribution?.HIGH ?? 0}
+                </span>
+                <span className="rounded-lg bg-teal-500/20 px-2.5 py-1 font-bold text-teal-200">
+                  MED/LOW: {(triageResult.risk_distribution?.MEDIUM ?? 0) + (triageResult.risk_distribution?.LOW ?? 0)}
+                </span>
+              </div>
+            </div>
+            {triageResult.priority_queue?.length > 0 && (
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                {triageResult.priority_queue.slice(0, 3).map((item: any) => (
+                  <button
+                    key={item.discharge_case_id}
+                    type="button"
+                    onClick={() => navigate(`/discharges/${item.discharge_case_id}`)}
+                    className="flex items-center justify-between rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-left text-xs transition hover:bg-white/15"
+                  >
+                    <div>
+                      <div className="font-bold text-white">{item.patient_name}</div>
+                      <div className="text-[11px] text-slate-300">
+                        {item.case_number} • {item.predicted_bottleneck_department}
+                      </div>
+                    </div>
+                    <StatusBadge status={item.risk_level} label={`${Math.round(item.delay_probability * 100)}%`} />
+                  </button>
+                ))}
+              </div>
+            )}
+          </Card>
+        </MotionFadeIn>
+      )}
 
       {/* 3D AI Neural Core Hero */}
       <MotionFadeIn>

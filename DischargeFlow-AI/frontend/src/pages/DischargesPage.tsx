@@ -1,17 +1,24 @@
 import React, { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, BrainCircuit, ClipboardCheck, Search, ShieldAlert } from "lucide-react";
-import { dischargeApi } from "@/services/endpoints";
+import { ArrowRight, BrainCircuit, ClipboardCheck, Search, ShieldAlert, Zap } from "lucide-react";
+import { analyticsApi, dischargeApi } from "@/services/endpoints";
+import { useAuthStore } from "@/store/authStore";
 import { Button, Card, EmptyState, LoadingState, PageHeader, StatusBadge } from "@/components/ui/Primitives";
+import { AnimatedProgressBar, Glass3DHero } from "@/components/ui/MotionPrimitives";
 import { ShiftHandoff3DModal } from "@/components/ShiftHandoff3DModal";
 import { formatDateTime, formatMinutes } from "@/utils/format";
 
 export function DischargesPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const user = useAuthStore((s) => s.user);
+  const canTriage = ["SUPER_ADMIN", "HOSPITAL_ADMIN", "DOCTOR", "NURSE"].includes(user?.role_name || "");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [handoffOpen, setHandoffOpen] = useState(false);
+  const [triaging, setTriaging] = useState(false);
+  const [triageSummary, setTriageSummary] = useState<Record<string, any> | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["discharges", search, statusFilter],
@@ -22,6 +29,23 @@ export function DischargesPage() {
       }),
   });
 
+  const handleBatchTriage = async () => {
+    setTriaging(true);
+    try {
+      const res = await analyticsApi.batchTriage();
+      setTriageSummary(res);
+      queryClient.invalidateQueries({ queryKey: ["discharges"] });
+      queryClient.invalidateQueries({ queryKey: ["ai"] });
+    } finally {
+      setTriaging(false);
+    }
+  };
+
+  const list = data?.results || [];
+  const activeCount = list.filter((c) => !["COMPLETED", "CANCELLED"].includes(c.status)).length;
+  const holdCount = list.filter((c) => c.clinical_hold).length;
+  const readyCount = list.filter((c) => c.status === "READY_FOR_DEPARTURE").length;
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -29,6 +53,12 @@ export function DischargesPage() {
         description="Monitor active discharge cases, department clearance progress, clinical holds, and AI delay risk."
         actions={
           <>
+            {canTriage && (
+              <Button variant="outline" onClick={handleBatchTriage} loading={triaging}>
+                <Zap className="h-4 w-4 text-teal-600" />
+                Batch AI Triage
+              </Button>
+            )}
             <Button variant="secondary" onClick={() => setHandoffOpen(true)}>
               <ClipboardCheck className="h-4 w-4 text-teal-300" />
               Shift Handoff Briefing
@@ -39,6 +69,41 @@ export function DischargesPage() {
           </>
         }
       />
+
+      <Glass3DHero
+        imageSrc="/images/hero-hospital-3d.jpg"
+        imageAlt="Discharge Command Pipeline"
+        badge="Live Discharge Queue Telemetry"
+        title="Multi-Department Discharge Orchestration"
+        description="Track every patient from medical readiness through Billing, Pharmacy, Nursing, Transport, departure exit, and EVS bed release."
+        metrics={[
+          { label: "Total Shown", value: list.length },
+          { label: "Active Clearances", value: activeCount, accent: "text-teal-300" },
+          { label: "Ready for Exit", value: readyCount, accent: "text-emerald-300" },
+          { label: "Clinical Holds", value: holdCount, accent: holdCount > 0 ? "text-rose-300" : "text-slate-200" },
+        ]}
+      />
+
+      {triageSummary && (
+        <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-bold text-navy-900">
+              Batch AI Triage Complete — {triageSummary.rescored_count} Active Case(s) Rescored
+            </span>
+            <div className="flex items-center gap-2">
+              <span className="rounded bg-rose-100 px-2 py-0.5 font-semibold text-rose-700">
+                Critical: {triageSummary.risk_distribution?.CRITICAL ?? 0}
+              </span>
+              <span className="rounded bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">
+                High: {triageSummary.risk_distribution?.HIGH ?? 0}
+              </span>
+              <span className="rounded bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-700">
+                Low/Med: {(triageSummary.risk_distribution?.LOW ?? 0) + (triageSummary.risk_distribution?.MEDIUM ?? 0)}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
 
       <Card className="p-4">
         <div className="flex flex-wrap items-center gap-3">
@@ -99,8 +164,8 @@ export function DischargesPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
-                        <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-200">
-                          <div className="h-full bg-teal-600 transition-all" style={{ width: `${dc.completion_progress}%` }} />
+                        <div className="w-24">
+                          <AnimatedProgressBar pct={dc.completion_progress} />
                         </div>
                         <span className="text-xs font-semibold text-navy-800">{dc.completion_progress}%</span>
                       </div>

@@ -1,11 +1,12 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { CheckCircle2, CreditCard } from "lucide-react";
+import { CheckCircle2, CreditCard, Hand } from "lucide-react";
 import { clearanceApi } from "@/services/endpoints";
 import { getApiErrorMessage } from "@/services/api";
 import { useAuthStore } from "@/store/authStore";
 import { Button, Card, EmptyState, LoadingState, Modal, PageHeader, StatusBadge } from "@/components/ui/Primitives";
+import { AnimatedFilterTabs, Glass3DHero, Tilt3DCard } from "@/components/ui/MotionPrimitives";
 import { formatDateTime } from "@/utils/format";
 import type { BillingRecord } from "@/types";
 
@@ -15,6 +16,7 @@ export function BillingClearancePage() {
   const user = useAuthStore((s) => s.user);
   const canEdit = ["SUPER_ADMIN", "BILLING_STAFF"].includes(user?.role_name || "");
 
+  const [statusTab, setStatusTab] = useState("ALL");
   const [selected, setSelected] = useState<BillingRecord | null>(null);
   const [totalAmount, setTotalAmount] = useState("");
   const [insuranceCovered, setInsuranceCovered] = useState("");
@@ -26,8 +28,29 @@ export function BillingClearancePage() {
 
   const { data, isLoading } = useQuery({
     queryKey: ["billing"],
-    queryFn: () => clearanceApi.billingList(),
+    queryFn: () => clearanceApi.billingList({ page_size: "100" }),
   });
+
+  const rows = data?.results || [];
+  const filteredRows = useMemo(
+    () => (statusTab === "ALL" ? rows : rows.filter((r) => r.task_status === statusTab)),
+    [rows, statusTab]
+  );
+
+  const stats = useMemo(() => {
+    const pending = rows.filter((r) => ["PENDING", "IN_PROGRESS"].includes(r.task_status)).length;
+    const overdue = rows.filter((r) => r.task_status === "OVERDUE").length;
+    const completed = rows.filter((r) => r.task_status === "COMPLETED").length;
+    const totalVal = rows.reduce((acc, r) => acc + Number(r.total_amount || 0), 0);
+    return { total: rows.length, pending, overdue, completed, totalVal: Math.round(totalVal) };
+  }, [rows]);
+
+  const handleClaim = async (taskId: string) => {
+    await clearanceApi.claim(taskId);
+    queryClient.invalidateQueries({ queryKey: ["billing"] });
+    queryClient.invalidateQueries({ queryKey: ["discharges"] });
+    queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+  };
 
   const openModal = (rec: BillingRecord) => {
     setSelected(rec);
@@ -70,11 +93,44 @@ export function BillingClearancePage() {
         description="Review hospital invoices, insurance coverage, co-pays, and authorize billing discharge clearance."
       />
 
+      <Glass3DHero
+        imageSrc="/images/dept-command-3d.jpg"
+        imageAlt="Billing Clearance Command Suite"
+        badge="Revenue Cycle Telemetry Desk"
+        title="Financial Clearance & Insurance Verification"
+        description="Claim pending accounts, reconcile insurance co-pays, and eliminate billing bottlenecks before patient exit."
+        metrics={[
+          { label: "Invoices", value: stats.total },
+          { label: "Open Queue", value: stats.pending, accent: "text-amber-300" },
+          { label: "Overdue SLA", value: stats.overdue, accent: stats.overdue > 0 ? "text-rose-300" : "text-teal-300" },
+          { label: "Cleared", value: stats.completed, accent: "text-emerald-300" },
+        ]}
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <AnimatedFilterTabs
+          layoutId="billing-filter"
+          active={statusTab}
+          onChange={setStatusTab}
+          tabs={[
+            { id: "ALL", label: "All Invoices", count: rows.length },
+            { id: "PENDING", label: "Pending", count: rows.filter((r) => r.task_status === "PENDING").length },
+            { id: "IN_PROGRESS", label: "In Progress", count: rows.filter((r) => r.task_status === "IN_PROGRESS").length },
+            { id: "OVERDUE", label: "Overdue", count: stats.overdue },
+            { id: "COMPLETED", label: "Completed", count: stats.completed },
+          ]}
+        />
+        <Tilt3DCard className="px-4 py-2 text-xs">
+          <span className="text-slate-500">Gross Billed Volume: </span>
+          <span className="font-extrabold text-navy-900">${stats.totalVal.toLocaleString()}</span>
+        </Tilt3DCard>
+      </div>
+
       <Card>
         {isLoading ? (
           <LoadingState />
-        ) : !data?.results.length ? (
-          <div className="p-6"><EmptyState title="No billing clearance tasks" /></div>
+        ) : !filteredRows.length ? (
+          <div className="p-6"><EmptyState title="No billing clearance tasks in this filter" /></div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -89,7 +145,7 @@ export function BillingClearancePage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {data.results.map((rec) => (
+                {filteredRows.map((rec) => (
                   <tr key={rec.id} className="hover:bg-slate-50/70">
                     <td className="px-5 py-3">
                       <div className="font-mono text-xs font-semibold text-navy-800">{rec.invoice_number}</div>
@@ -116,10 +172,18 @@ export function BillingClearancePage() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       {canEdit ? (
-                        <Button size="sm" onClick={() => openModal(rec)}>
-                          <CreditCard className="h-3.5 w-3.5" />
-                          Process Bill
-                        </Button>
+                        <div className="inline-flex items-center gap-2">
+                          {rec.task_status === "PENDING" && (
+                            <Button size="sm" variant="outline" onClick={() => handleClaim(rec.clearance_task)}>
+                              <Hand className="h-3.5 w-3.5" />
+                              Claim
+                            </Button>
+                          )}
+                          <Button size="sm" onClick={() => openModal(rec)}>
+                            <CreditCard className="h-3.5 w-3.5" />
+                            Process Bill
+                          </Button>
+                        </div>
                       ) : (
                         <span className="text-xs text-slate-400">Billing Staff Only</span>
                       )}

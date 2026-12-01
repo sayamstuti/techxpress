@@ -92,3 +92,8 @@ class DischargeCaseViewSet(HospitalScopedMixin, viewsets.ReadOnlyModelViewSet):
             request=request,
         )
         return Response(DischargeCaseSerializer(updated).data)
+
+    @action(detail=True, methods=["get"])
+    def timeline(self, request, pk=None):
+        case = self.get_object()
+        return Response({"case_number": case.case_number, "events": DischargeWorkflowService.get_case_timeline(case)})

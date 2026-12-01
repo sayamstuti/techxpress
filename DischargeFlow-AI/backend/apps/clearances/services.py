@@ -108,6 +108,47 @@ class ClearanceService:
 
     @staticmethod
     @transaction.atomic
+    def claim_task(*, task_id, actor, request=None) -> ClearanceTask:
+        task = ClearanceTask.objects.select_for_update().select_related("discharge_case").get(id=task_id)
+        ClearanceService.assert_can_modify_task(actor, task)
+
+        if task.status == ClearanceTask.Status.COMPLETED:
+            raise ValidationError({"status": "Completed clearance tasks cannot be reclaimed."})
+
+        now = timezone.now()
+        old_status = task.status
+        task.assigned_to = actor
+        if task.status == ClearanceTask.Status.PENDING:
+            task.status = ClearanceTask.Status.IN_PROGRESS
+            if not task.started_at:
+                task.started_at = now
+        task.save(update_fields=["assigned_to", "status", "started_at", "updated_at"])
+
+        DischargeWorkflowService.re_evaluate_case_status(task.discharge_case_id)
+        AuditService.log(
+            action="CLAIM",
+            resource_type="ClearanceTask",
+            resource_id=str(task.id),
+            description=f"{actor.full_name} claimed {task.task_type} task for {task.discharge_case.case_number} ({old_status} -> {task.status}).",
+            actor=actor,
+            hospital_id=task.hospital_id,
+            request=request,
+        )
+        RealtimeBroadcastService.broadcast_hospital_event(
+            task.hospital_id,
+            "clearance_claimed",
+            {
+                "task_id": str(task.id),
+                "discharge_case_id": str(task.discharge_case_id),
+                "task_type": task.task_type,
+                "status": task.status,
+                "assigned_to": actor.full_name,
+            },
+        )
+        return task
+
+    @staticmethod
+    @transaction.atomic
     def flag_overdue_tasks(hospital_id=None) -> int:
         now = timezone.now()
         qs = ClearanceTask.objects.select_for_update().filter(

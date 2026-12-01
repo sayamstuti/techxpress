@@ -163,8 +163,8 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: "login" | "
           src="/images/hero-hospital-3d.jpg"
           alt="DischargeFlow 3D Smart Hospital Command Center"
           initial={{ scale: 1.06, opacity: 0.4 }}
-          animate={{ scale: 1, opacity: 0.72 }}
-          transition={{ duration: 1.1, ease: "easeOut" }}
+          animate={{ scale: [1.02, 1.06, 1.02], opacity: 0.72 }}
+          transition={{ scale: { repeat: Infinity, duration: 16, ease: "easeInOut" }, opacity: { duration: 1.1 } }}
           className="pointer-events-none absolute inset-0 h-full w-full object-cover"
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-navy-950 via-navy-950/70 to-navy-950/50" />

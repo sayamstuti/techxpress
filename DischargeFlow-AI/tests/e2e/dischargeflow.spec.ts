@@ -53,12 +53,15 @@ test.describe("DischargeFlow AI End-to-End Journeys", () => {
     await expect(page.getByText("Discharge Management Queue")).toBeVisible();
     await page.getByRole("button", { name: "Open Tracker" }).first().click();
     await expect(page.getByText("Step 1: Medical Ready")).toBeVisible();
+    await expect(page.getByText(/Live Workflow Chronology/i)).toBeVisible({ timeout: 10000 });
     await page.getByRole("button", { name: "Run AI Risk Score" }).click();
     await expect(page.getByText("Top SHAP Feature Drivers")).toBeVisible({ timeout: 15000 });
 
     // 7. Navigate to AI Bottlenecks, Beds, Notifications, Reports
     await page.getByRole("link", { name: "AI Bottlenecks" }).click();
     await expect(page.getByText("Explainable Bottleneck Intelligence")).toBeVisible({ timeout: 20000 });
+    await page.getByRole("button", { name: "Run Batch AI Triage" }).click();
+    await expect(page.getByText("Live AI Priority Triage Sweep")).toBeVisible({ timeout: 15000 });
     await expect(page.getByText("AI Operational Recommendations")).toBeVisible();
     await expect(page.getByText("Department Bottleneck Ranking")).toBeVisible();
     await expect(page.getByText("Estimated vs Actual Discharge Completion Times")).toBeVisible();
@@ -120,6 +123,15 @@ test.describe("DischargeFlow AI End-to-End Journeys", () => {
       if (linkName === "Department Hub") {
         await expect(page.getByText("3D Inter-Departmental SLA Command Hub")).toBeVisible();
         await expect(page.getByRole("button", { name: /Escalate to Supervisors/i })).toBeVisible();
+      }
+      if (linkName === "Billing Clearance") {
+        await expect(page.getByText("Financial Clearance & Insurance Verification")).toBeVisible();
+      }
+      if (linkName === "Pharmacy Clearance") {
+        await expect(page.getByText("Medication Reconciliation & Rx Dispensing")).toBeVisible();
+      }
+      if (linkName === "Nursing Clearance") {
+        await expect(page.getByText("Vitals Verification & Patient Education Desk")).toBeVisible();
       }
     }
 

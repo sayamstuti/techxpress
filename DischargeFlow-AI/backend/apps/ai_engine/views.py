@@ -1,7 +1,7 @@
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, serializers as drf_serializers, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -16,7 +16,14 @@ from apps.ai_engine.services import (
     SimulationService,
 )
 from apps.core.mixins import HospitalScopedMixin
-from apps.core.permissions import IsSuperOrHospitalAdmin, ROLE_SUPER_ADMIN, get_user_role_name
+from apps.core.permissions import (
+    IsSuperOrHospitalAdmin,
+    ROLE_DOCTOR,
+    ROLE_HOSPITAL_ADMIN,
+    ROLE_NURSE,
+    ROLE_SUPER_ADMIN,
+    get_user_role_name,
+)
 from apps.discharges.models import DischargeCase
 
 
@@ -187,6 +194,24 @@ class CapacitySimulationView(APIView):
             surge_load_pct=_clamp_int("surge_load_pct", -30, 60, 0),
         )
         return Response(result, status=status.HTTP_200_OK)
+
+
+class BatchTriageView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    @extend_schema(request=None, responses={200: drf_serializers.DictField()})
+    def post(self, request):
+        role = get_user_role_name(request.user)
+        if role not in (ROLE_SUPER_ADMIN, ROLE_HOSPITAL_ADMIN, ROLE_DOCTOR, ROLE_NURSE):
+            raise PermissionDenied("Only Clinical Staff or Admins can trigger hospital-wide AI batch triage.")
+        return Response(
+            AIEngineService.batch_triage_hospital(
+                hospital_id=_resolve_hospital_id(request),
+                actor=request.user,
+                request=request,
+            ),
+            status=status.HTTP_200_OK,
+        )
 
 
 class MLModelVersionViewSet(viewsets.ReadOnlyModelViewSet):

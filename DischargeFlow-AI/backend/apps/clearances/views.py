@@ -45,6 +45,12 @@ class ClearanceTaskViewSet(HospitalScopedMixin, viewsets.ReadOnlyModelViewSet):
         )
         return Response(ClearanceTaskSerializer(updated).data)
 
+    @action(detail=True, methods=["post"])
+    def claim(self, request, pk=None):
+        task = self.get_object()
+        updated = ClearanceService.claim_task(task_id=task.id, actor=request.user, request=request)
+        return Response(ClearanceTaskSerializer(updated).data)
+
     @action(detail=False, methods=["post"], url_path="check-overdue")
     def check_overdue(self, request):
         hospital_id = self.get_active_hospital_id()

@@ -1,11 +1,13 @@
 import React, { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { motion } from "framer-motion";
 import {
   ArrowLeft,
   BedDouble,
   BrainCircuit,
   CheckCircle2,
+  Clock,
   DoorOpen,
   ShieldAlert,
   ShieldCheck,
@@ -65,6 +67,12 @@ export function DischargeTrackerPage() {
     enabled: Boolean(id),
   });
 
+  const { data: timelineData } = useQuery({
+    queryKey: ["discharges", id, "timeline"],
+    queryFn: () => dischargeApi.timeline(id!),
+    enabled: Boolean(id),
+  });
+
   const activePrediction = prediction || latestPreds?.results?.[0] || null;
 
   if (isLoading || !dc) return <LoadingState message="Loading discharge workflow tracker..." />;
@@ -72,6 +80,7 @@ export function DischargeTrackerPage() {
   const refreshAll = () => {
     queryClient.invalidateQueries({ queryKey: ["discharges"] });
     queryClient.invalidateQueries({ queryKey: ["discharges", id] });
+    queryClient.invalidateQueries({ queryKey: ["discharges", id, "timeline"] });
     queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     queryClient.invalidateQueries({ queryKey: ["beds"] });
   };
@@ -385,7 +394,7 @@ export function DischargeTrackerPage() {
         </Card>
 
         <Card>
-          <CardHeader title="Clinical Decision Log" subtitle="Physician authorizations and clinical holds" />
+          <CardHeader title="Clinical Decision Log & Case Timeline" subtitle="Chronological workflow telemetry & holds" />
           <div className="divide-y divide-slate-100">
             {dc.clinical_decisions.map((dec) => (
               <div key={dec.id} className="px-5 py-3">
@@ -401,6 +410,42 @@ export function DischargeTrackerPage() {
               </div>
             ))}
           </div>
+
+          {timelineData?.events?.length ? (
+            <div className="border-t border-slate-100 px-5 py-4">
+              <div className="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">
+                <Clock className="h-3.5 w-3.5 text-teal-600" />
+                Live Workflow Chronology ({timelineData.events.length} events)
+              </div>
+              <div className="relative space-y-3 border-l-2 border-teal-200 pl-4">
+                {timelineData.events.map((ev, idx) => (
+                  <motion.div
+                    key={ev.id}
+                    initial={{ opacity: 0, x: -8 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: idx * 0.04 }}
+                    className="relative rounded-lg border border-slate-100 bg-slate-50/70 p-2.5 text-xs"
+                  >
+                    <span
+                      className={`absolute -left-[22px] top-3 h-2.5 w-2.5 rounded-full ring-2 ring-white ${
+                        ev.severity === "danger"
+                          ? "bg-rose-500"
+                          : ev.severity === "success"
+                            ? "bg-emerald-500"
+                            : "bg-teal-500"
+                      }`}
+                    />
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-navy-900">{ev.title}</span>
+                      <span className="text-[11px] text-slate-400">{formatDateTime(ev.timestamp)}</span>
+                    </div>
+                    <div className="mt-0.5 text-slate-600">{ev.detail}</div>
+                    <div className="mt-0.5 text-[11px] text-slate-400">Actor: {ev.actor}</div>
+                  </motion.div>
+                ))}
+              </div>
+            </div>
+          ) : null}
         </Card>
       </div>
 

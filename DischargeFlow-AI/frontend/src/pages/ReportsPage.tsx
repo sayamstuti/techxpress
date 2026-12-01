@@ -1,9 +1,10 @@
 import React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, FileSpreadsheet, FileText } from "lucide-react";
+import { FileSpreadsheet, FileText } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { analyticsApi, auditAndSettingsApi } from "@/services/endpoints";
 import { Button, Card, CardHeader, LoadingState, PageHeader } from "@/components/ui/Primitives";
+import { AnimatedCounter, Glass3DHero, MotionFadeIn, Tilt3DCard } from "@/components/ui/MotionPrimitives";
 import { formatDateTime } from "@/utils/format";
 
 export function ReportsPage() {
@@ -59,6 +60,36 @@ export function ReportsPage() {
         }
       />
 
+      <Glass3DHero
+        imageSrc="/images/hero-hospital-3d.jpg"
+        imageAlt="Hospital Operational Analytics Command"
+        badge="Executive SLA & Turnaround Intelligence"
+        title="Operational Compliance & Turnaround Benchmarks"
+        description="Export real-time discharge CSV ledgers and board-ready ReportLab executive PDF performance summaries."
+        metrics={[
+          { label: "Completed Exit", value: dash.kpis.completed_discharges, accent: "text-emerald-300" },
+          { label: "Avg Turnaround", value: `${dash.kpis.avg_discharge_processing_minutes}m` },
+          { label: "Delayed Cases", value: dash.kpis.delayed_discharge_cases, accent: "text-amber-300" },
+          { label: "Occupancy Rate", value: `${dash.kpis.bed_occupancy_rate}%`, accent: "text-sky-300" },
+        ]}
+      />
+
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        {dash.department_clearance_status.map((d, idx) => (
+          <MotionFadeIn key={d.task_type} delay={idx * 0.05}>
+            <Tilt3DCard className="p-4">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{d.label}</div>
+              <div className="mt-1 text-2xl font-extrabold text-navy-900">
+                <AnimatedCounter value={d.sla_compliance_pct} suffix="%" />
+              </div>
+              <div className="mt-1 text-xs text-slate-500">
+                Avg {d.avg_minutes}m • Overdue {d.overdue}
+              </div>
+            </Tilt3DCard>
+          </MotionFadeIn>
+        ))}
+      </div>
+
       <Card>
         <CardHeader title="Department SLA Compliance (%) & Average Turnaround (Minutes)" />
         <div className="h-80 p-4">
@@ -74,6 +105,36 @@ export function ReportsPage() {
           </ResponsiveContainer>
         </div>
       </Card>
+
+      <Glass3DHero
+        imageSrc="/images/hero-hospital-3d.jpg"
+        imageAlt="Hospital Operational Analytics Command"
+        badge="Executive SLA & Turnaround Intelligence"
+        title="Operational Compliance & Turnaround Benchmarks"
+        description="Export real-time discharge CSV ledgers and board-ready ReportLab executive PDF performance summaries."
+        metrics={[
+          { label: "Completed Exit", value: dash.kpis.completed_discharges, accent: "text-emerald-300" },
+          { label: "Avg Turnaround", value: `${dash.kpis.avg_discharge_processing_minutes}m` },
+          { label: "Delayed Cases", value: dash.kpis.delayed_discharge_cases, accent: "text-amber-300" },
+          { label: "Occupancy Rate", value: `${dash.kpis.bed_occupancy_rate}%`, accent: "text-sky-300" },
+        ]}
+      />
+
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        {dash.department_clearance_status.map((d, idx) => (
+          <MotionFadeIn key={d.task_type} delay={idx * 0.05}>
+            <Tilt3DCard className="p-4">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{d.label}</div>
+              <div className="mt-1 text-2xl font-extrabold text-navy-900">
+                <AnimatedCounter value={d.sla_compliance_pct} suffix="%" />
+              </div>
+              <div className="mt-1 text-xs text-slate-500">
+                Avg {d.avg_minutes}m • Overdue {d.overdue}
+              </div>
+            </Tilt3DCard>
+          </MotionFadeIn>
+        ))}
+      </div>
 
       <Card>
         <CardHeader title="Export Audit History" subtitle="Every CSV/PDF export is tracked for compliance" />

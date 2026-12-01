@@ -1,11 +1,12 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { CheckCircle2, Pill } from "lucide-react";
+import { CheckCircle2, Hand, Pill } from "lucide-react";
 import { clearanceApi } from "@/services/endpoints";
 import { getApiErrorMessage } from "@/services/api";
 import { useAuthStore } from "@/store/authStore";
 import { Button, Card, EmptyState, LoadingState, Modal, PageHeader, StatusBadge } from "@/components/ui/Primitives";
+import { AnimatedFilterTabs, Glass3DHero } from "@/components/ui/MotionPrimitives";
 import { formatDateTime } from "@/utils/format";
 import type { PharmacyRecord } from "@/types";
 
@@ -15,6 +16,7 @@ export function PharmacyClearancePage() {
   const user = useAuthStore((s) => s.user);
   const canEdit = ["SUPER_ADMIN", "PHARMACIST"].includes(user?.role_name || "");
 
+  const [statusTab, setStatusTab] = useState("ALL");
   const [selected, setSelected] = useState<PharmacyRecord | null>(null);
   const [reconciled, setReconciled] = useState(false);
   const [dispensed, setDispensed] = useState(false);
@@ -27,8 +29,28 @@ export function PharmacyClearancePage() {
 
   const { data, isLoading } = useQuery({
     queryKey: ["pharmacy"],
-    queryFn: () => clearanceApi.pharmacyList(),
+    queryFn: () => clearanceApi.pharmacyList({ page_size: "100" }),
   });
+
+  const rows = data?.results || [];
+  const filteredRows = useMemo(
+    () => (statusTab === "ALL" ? rows : rows.filter((r) => r.task_status === statusTab)),
+    [rows, statusTab]
+  );
+
+  const stats = useMemo(() => {
+    const unreconciled = rows.filter((r) => !r.medications_reconciled).length;
+    const overdue = rows.filter((r) => r.task_status === "OVERDUE").length;
+    const completed = rows.filter((r) => r.task_status === "COMPLETED").length;
+    return { total: rows.length, unreconciled, overdue, completed };
+  }, [rows]);
+
+  const handleClaim = async (taskId: string) => {
+    await clearanceApi.claim(taskId);
+    queryClient.invalidateQueries({ queryKey: ["pharmacy"] });
+    queryClient.invalidateQueries({ queryKey: ["discharges"] });
+    queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+  };
 
   const openModal = (rec: PharmacyRecord) => {
     setSelected(rec);
@@ -73,11 +95,38 @@ export function PharmacyClearancePage() {
         description="Complete medication reconciliation, discharge dispensing, and patient counseling."
       />
 
+      <Glass3DHero
+        imageSrc="/images/ai-brain-medical-3d.jpg"
+        imageAlt="Pharmacy Robotics Telemetry"
+        badge="Clinical Pharmacy Verification Hub"
+        title="Medication Reconciliation & Rx Dispensing"
+        description="Verify MAR vs discharge prescriptions, log counseling completion, and claim active pharmacy cases."
+        metrics={[
+          { label: "Total Rx Cases", value: stats.total },
+          { label: "MAR Pending", value: stats.unreconciled, accent: "text-amber-300" },
+          { label: "Overdue SLA", value: stats.overdue, accent: stats.overdue > 0 ? "text-rose-300" : "text-teal-300" },
+          { label: "Cleared", value: stats.completed, accent: "text-emerald-300" },
+        ]}
+      />
+
+      <AnimatedFilterTabs
+        layoutId="pharmacy-filter"
+        active={statusTab}
+        onChange={setStatusTab}
+        tabs={[
+          { id: "ALL", label: "All Rx Cases", count: rows.length },
+          { id: "PENDING", label: "Pending", count: rows.filter((r) => r.task_status === "PENDING").length },
+          { id: "IN_PROGRESS", label: "In Progress", count: rows.filter((r) => r.task_status === "IN_PROGRESS").length },
+          { id: "OVERDUE", label: "Overdue", count: stats.overdue },
+          { id: "COMPLETED", label: "Completed", count: stats.completed },
+        ]}
+      />
+
       <Card>
         {isLoading ? (
           <LoadingState />
-        ) : !data?.results.length ? (
-          <div className="p-6"><EmptyState title="No pharmacy clearance tasks" /></div>
+        ) : !filteredRows.length ? (
+          <div className="p-6"><EmptyState title="No pharmacy clearance tasks in this filter" /></div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -85,14 +134,14 @@ export function PharmacyClearancePage() {
                 <tr>
                   <th className="px-5 py-3">Case #</th>
                   <th className="px-4 py-3">Patient</th>
-                  <th className="px-4 py-3">Checklist</th>
+                  <th className="px-4 py-3">Safety Checklist</th>
                   <th className="px-4 py-3">Rx Count</th>
                   <th className="px-4 py-3">Task Status</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {data.results.map((rec) => (
+                {filteredRows.map((rec) => (
                   <tr key={rec.id} className="hover:bg-slate-50/70">
                     <td className="px-5 py-3">
                       <button
@@ -107,21 +156,38 @@ export function PharmacyClearancePage() {
                       <div className="font-medium text-navy-900">{rec.patient_name}</div>
                       <div className="text-xs text-slate-500">{rec.patient_mrn}</div>
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-600">
-                      Reconciled: {rec.medications_reconciled ? "Yes" : "No"} • Dispensed:{" "}
-                      {rec.discharge_meds_dispensed ? "Yes" : "No"} • Counseled: {rec.patient_counseled ? "Yes" : "No"}
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap gap-1.5 text-[11px]">
+                        <span className={`rounded px-1.5 py-0.5 font-semibold ${rec.medications_reconciled ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
+                          MAR {rec.medications_reconciled ? "✓" : "•"}
+                        </span>
+                        <span className={`rounded px-1.5 py-0.5 font-semibold ${rec.discharge_meds_dispensed ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
+                          Dispensed {rec.discharge_meds_dispensed ? "✓" : "•"}
+                        </span>
+                        <span className={`rounded px-1.5 py-0.5 font-semibold ${rec.patient_counseled ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
+                          Counseled {rec.patient_counseled ? "✓" : "•"}
+                        </span>
+                      </div>
                     </td>
-                    <td className="px-4 py-3">{rec.prescription_count}</td>
+                    <td className="px-4 py-3 font-semibold text-navy-800">{rec.prescription_count}</td>
                     <td className="px-4 py-3">
                       <StatusBadge status={rec.task_status} />
                       <div className="mt-1 text-[11px] text-slate-400">Due {formatDateTime(rec.due_at)}</div>
                     </td>
                     <td className="px-4 py-3 text-right">
                       {canEdit ? (
-                        <Button size="sm" onClick={() => openModal(rec)}>
-                          <Pill className="h-3.5 w-3.5" />
-                          Reconcile
-                        </Button>
+                        <div className="inline-flex items-center gap-2">
+                          {rec.task_status === "PENDING" && (
+                            <Button size="sm" variant="outline" onClick={() => handleClaim(rec.clearance_task)}>
+                              <Hand className="h-3.5 w-3.5" />
+                              Claim
+                            </Button>
+                          )}
+                          <Button size="sm" onClick={() => openModal(rec)}>
+                            <Pill className="h-3.5 w-3.5" />
+                            Reconcile
+                          </Button>
+                        </div>
                       ) : (
                         <span className="text-xs text-slate-400">Pharmacist Only</span>
                       )}

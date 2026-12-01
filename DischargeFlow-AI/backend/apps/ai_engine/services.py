@@ -791,6 +791,64 @@ class AIEngineService:
         )
         return prediction
 
+    @staticmethod
+    def batch_triage_hospital(hospital_id=None, actor=None, request=None) -> dict:
+        from apps.audit.services import AuditService
+        from apps.notifications.services import RealtimeBroadcastService
+
+        qs = (
+            DischargeCase.objects.select_related("admission__patient", "admission__ward")
+            .prefetch_related("clearance_tasks")
+            .exclude(status__in=[DischargeCase.Status.COMPLETED, DischargeCase.Status.CANCELLED])
+            .order_by("-medical_ready_at")
+        )
+        if hospital_id:
+            qs = qs.filter(hospital_id=hospital_id)
+
+        cases = list(qs[:50])
+        risk_counts = {"LOW": 0, "MEDIUM": 0, "HIGH": 0, "CRITICAL": 0}
+        results = []
+        for case in cases:
+            pred = DelayPredictionService.predict_discharge_case(case)
+            risk_counts[pred.risk_level] = risk_counts.get(pred.risk_level, 0) + 1
+            results.append(
+                {
+                    "discharge_case_id": str(case.id),
+                    "case_number": case.case_number,
+                    "patient_name": case.admission.patient.full_name,
+                    "ward": case.admission.ward.name,
+                    "risk_level": pred.risk_level,
+                    "delay_probability": pred.delay_probability,
+                    "predicted_delay_minutes": pred.predicted_delay_minutes,
+                    "predicted_bottleneck_department": pred.predicted_bottleneck_department,
+                    "clinical_hold": case.clinical_hold,
+                }
+            )
+
+        results.sort(key=lambda r: r["delay_probability"], reverse=True)
+        if actor:
+            AuditService.log(
+                action="AI_BATCH_TRIAGE",
+                resource_type="DischargeCase",
+                description=f"Executed AI batch risk triage across {len(results)} active discharge case(s).",
+                actor=actor,
+                hospital_id=hospital_id,
+                request=request,
+            )
+        if hospital_id:
+            RealtimeBroadcastService.broadcast_hospital_event(
+                hospital_id,
+                "ai_batch_triage_complete",
+                {"rescored_count": len(results), "risk_counts": risk_counts},
+            )
+        return {
+            "rescored_count": len(results),
+            "risk_distribution": risk_counts,
+            "priority_queue": results[:12],
+            "disclaimer": DISCLAIMER,
+            "timestamp": timezone.now().isoformat(),
+        }
+
 
 class SimulationService:
     @staticmethod

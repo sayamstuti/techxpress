@@ -121,6 +121,30 @@ def test_ai_prediction_shap_analytics_and_reports(hospital_fixture):
     assert admin_esc.status_code == 200
     assert "escalated_count" in admin_esc.data
 
+    # Batch AI triage (clinical/admin allowed; billing role rejected)
+    assert bill_c.post("/api/ai/batch-triage/", {}, format="json").status_code == 403
+    triage_res = doc_c.post("/api/ai/batch-triage/", {}, format="json")
+    assert triage_res.status_code == 200
+    assert triage_res.data["rescored_count"] == 1
+    assert "risk_distribution" in triage_res.data
+    assert len(triage_res.data["priority_queue"]) == 1
+
+    # Chronological workflow timeline
+    tl_res = doc_c.get(f"/api/v1/discharges/{dc_id}/timeline/")
+    assert tl_res.status_code == 200
+    titles = [e["title"] for e in tl_res.data["events"]]
+    assert "Patient Admitted" in titles
+    assert "Medical Ready Authorized" in titles
+    assert "Billing Cleared" in titles
+
+    # Task self-claim (pharmacy user claims PHARMACY task; doctor rejected with 403)
+    pharm_c = auth_client(hospital_fixture["users"]["pharmacy"])
+    pharm_task_id = next(t["id"] for t in doc_c.get(f"/api/v1/clearances/?discharge_case={dc_id}").data["results"] if t["task_type"] == "PHARMACY")
+    assert doc_c.post(f"/api/v1/clearances/{pharm_task_id}/claim/", {}, format="json").status_code == 403
+    claim_res = pharm_c.post(f"/api/v1/clearances/{pharm_task_id}/claim/", {}, format="json")
+    assert claim_res.status_code == 200
+    assert claim_res.data["status"] == "IN_PROGRESS"
+
     csv_res = admin_c.get("/api/v1/reports/export/discharges.csv")
     assert csv_res.status_code == 200
     assert "Case Number" in csv_res.content.decode("utf-8")
