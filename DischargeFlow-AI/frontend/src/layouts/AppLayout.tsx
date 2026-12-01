@@ -30,7 +30,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
-import { authApi, notificationApi } from "@/services/endpoints";
+import { authApi, dischargeApi, notificationApi, patientApi } from "@/services/endpoints";
 import { useHospitalWebSocket } from "@/hooks/useWebSocket";
 import { cn } from "@/utils/format";
 
@@ -94,6 +94,18 @@ export function AppLayout() {
     queryKey: ["notifications", "unread-count"],
     queryFn: notificationApi.unreadCount,
     refetchInterval: 30000,
+  });
+
+  const paletteTrimmed = paletteQuery.trim();
+  const { data: palettePatients } = useQuery({
+    queryKey: ["palette-patients", paletteTrimmed],
+    queryFn: () => patientApi.list({ search: paletteTrimmed, page_size: "4" }),
+    enabled: paletteOpen && paletteTrimmed.length >= 2,
+  });
+  const { data: paletteCases } = useQuery({
+    queryKey: ["palette-discharges", paletteTrimmed],
+    queryFn: () => dischargeApi.list({ search: paletteTrimmed, page_size: "4" }),
+    enabled: paletteOpen && paletteTrimmed.length >= 2,
   });
 
   useEffect(() => {
@@ -339,7 +351,7 @@ export function AppLayout() {
                   autoFocus
                   value={paletteQuery}
                   onChange={(e) => setPaletteQuery(e.target.value)}
-                  placeholder="Jump to module, department desk, or action..."
+                  placeholder="Jump to module, patient name, MRN, or case #..."
                   className="w-full text-sm focus:outline-none"
                 />
                 <button
@@ -350,7 +362,7 @@ export function AppLayout() {
                   ESC
                 </button>
               </div>
-              <div className="max-h-72 divide-y divide-slate-50 overflow-y-auto p-2">
+              <div className="max-h-80 divide-y divide-slate-50 overflow-y-auto p-2">
                 {filteredPalette.map((item) => {
                   const Icon = item.icon;
                   return (
@@ -368,9 +380,59 @@ export function AppLayout() {
                     </button>
                   );
                 })}
-                {!filteredPalette.length && (
-                  <div className="px-4 py-6 text-center text-xs text-slate-500">No matching modules.</div>
+                {paletteTrimmed.length >= 2 && (paletteCases?.results?.length || 0) > 0 && (
+                  <div className="pt-2">
+                    <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Discharge Cases
+                    </div>
+                    {paletteCases!.results.map((dc) => (
+                      <button
+                        key={dc.id}
+                        type="button"
+                        onClick={() => {
+                          navigate(`/discharges/${dc.id}`);
+                          setPaletteOpen(false);
+                        }}
+                        className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium text-navy-900 hover:bg-teal-50"
+                      >
+                        <span>
+                          <strong className="font-mono text-teal-700">{dc.case_number}</strong> • {dc.patient_name}
+                        </span>
+                        <span className="text-[11px] text-slate-500">{dc.status.replace(/_/g, " ")}</span>
+                      </button>
+                    ))}
+                  </div>
                 )}
+                {paletteTrimmed.length >= 2 && (palettePatients?.results?.length || 0) > 0 && (
+                  <div className="pt-2">
+                    <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Patients
+                    </div>
+                    {palettePatients!.results.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          navigate(`/patients/${p.id}`);
+                          setPaletteOpen(false);
+                        }}
+                        className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-medium text-navy-900 hover:bg-teal-50"
+                      >
+                        <span>
+                          <strong>{p.full_name}</strong> ({p.mrn})
+                        </span>
+                        <span className="text-[11px] text-slate-500">
+                          {p.active_admission_id ? "Inpatient" : "Outpatient"}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {!filteredPalette.length &&
+                  !(paletteCases?.results?.length) &&
+                  !(palettePatients?.results?.length) && (
+                    <div className="px-4 py-6 text-center text-xs text-slate-500">No matching modules or records.</div>
+                  )}
               </div>
             </motion.div>
           </motion.div>

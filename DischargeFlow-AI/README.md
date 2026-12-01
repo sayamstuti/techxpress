@@ -81,3 +81,12 @@ Services started:
 - `backend` (Daphne ASGI server with automated migrations & healthcheck at `/api/v1/health/`)
 - `celery_worker` & `celery_beat` (SLA reminders, overdue detection, dashboard metric broadcasts)
 - `frontend` (Nginx serving compiled React SPA + reverse-proxying `/api/` and `/ws/`)
+
+## Verified AI Benchmarks (Chronological 80/20 Split — 1,800 Rows)
+- **Delay Risk Classifier (`xgboost_clf`)**: ROC-AUC `0.8549`, F1 `0.7355`, Precision `0.7451`, Recall `0.7261` (vs `dummy_majority_baseline` ROC-AUC `0.50`, `logistic_baseline` `0.8240`, `random_forest_clf` `0.8333`).
+- **Clearance Duration Regressor (`xgboost_reg`)**: MAE `7.343 min`, RMSE `9.265 min`, R² `0.6301` (vs `dummy_mean_baseline` MAE `12.28`, `ridge_baseline` MAE `8.917`, `random_forest_reg` MAE `7.841`).
+
+## Key API & AI Endpoints
+- `POST /api/ai/predict-delay/`, `GET /api/ai/bottlenecks/`, `GET /api/ai/estimated-completion/`, `GET /api/ai/recommendations/`, `GET|POST /api/ai/model-performance/`, `POST /api/ai/simulate/`, `POST /api/ai/batch-triage/`
+- `GET /api/v1/analytics/dashboard/`, `GET /api/v1/analytics/shift-handoff/`, `GET /api/v1/analytics/leaderboard/`
+- `POST /api/v1/clearances/{id}/claim/`, `POST /api/v1/clearances/bulk-escalate/`, `GET /api/v1/discharges/{id}/timeline/`

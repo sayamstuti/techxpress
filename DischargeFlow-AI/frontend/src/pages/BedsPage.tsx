@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { BedDouble, Box, LayoutGrid, Plus, Sparkles } from "lucide-react";
-import { bedApi, hospitalApi } from "@/services/endpoints";
+import { useNavigate } from "react-router-dom";
+import { bedApi, dischargeApi, hospitalApi } from "@/services/endpoints";
 import { getApiErrorMessage } from "@/services/api";
 import { useAuthStore } from "@/store/authStore";
 import { Button, Card, LoadingState, Modal, PageHeader, StatusBadge } from "@/components/ui/Primitives";
@@ -10,6 +11,7 @@ import { AnimatedCounter, MotionFadeIn, PulseBeacon, Tilt3DCard } from "@/compon
 import { Hospital3DFloorMap } from "@/components/Hospital3DFloorMap";
 
 export function BedsPage() {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const role = user?.role_name || "";
@@ -128,6 +130,62 @@ export function BedsPage() {
 
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>
+      )}
+
+      {/* Immediate Bed Turnover Queue (Cleaning / Departed Awaiting Release) */}
+      {(beds?.results || []).some(
+        (b) => b.status === "CLEANING" || b.current_patient?.discharge_status === "DEPARTED"
+      ) && (
+        <div className="rounded-2xl border border-teal-200 bg-gradient-to-r from-navy-950 via-navy-900 to-teal-950 p-4 text-white shadow">
+          <div className="mb-2.5 flex items-center justify-between">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-teal-300">
+              <PulseBeacon color="amber" />
+              Immediate Bed Turnover Action Queue
+            </div>
+            <span className="text-[11px] text-slate-300">Departure-gated & EVS cleaning units</span>
+          </div>
+          <div className="flex flex-wrap gap-2.5">
+            {(beds?.results || [])
+              .filter((b) => b.status === "CLEANING" || b.current_patient?.discharge_status === "DEPARTED")
+              .map((b) => (
+                <div
+                  key={b.id}
+                  className="flex items-center gap-3 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs backdrop-blur"
+                >
+                  <div>
+                    <div className="font-mono font-bold text-white">
+                      {b.bed_number} • {b.ward_name}
+                    </div>
+                    <div className="text-[11px] text-teal-200">
+                      {b.status === "CLEANING"
+                        ? "EVS Sanitization"
+                        : `${b.current_patient?.name} (Departed — Release Bed)`}
+                    </div>
+                  </div>
+                  {b.status === "CLEANING" && canTransition ? (
+                    <Button size="sm" onClick={() => handleTransition(b.id, "AVAILABLE")}>
+                      Mark Available
+                    </Button>
+                  ) : b.current_patient?.discharge_case_id && canTransition ? (
+                    <Button
+                      size="sm"
+                      onClick={async () => {
+                        await dischargeApi.releaseBed(b.current_patient!.discharge_case_id!, "CLEANING");
+                        queryClient.invalidateQueries({ queryKey: ["beds"] });
+                        queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+                      }}
+                    >
+                      Release → Cleaning
+                    </Button>
+                  ) : b.current_patient?.discharge_case_id ? (
+                    <Button size="sm" variant="outline" onClick={() => navigate(`/discharges/${b.current_patient!.discharge_case_id}`)}>
+                      View Case
+                    </Button>
+                  ) : null}
+                </div>
+              ))}
+          </div>
+        </div>
       )}
 
       <Card className="p-4">
