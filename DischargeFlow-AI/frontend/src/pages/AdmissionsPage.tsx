@@ -6,6 +6,7 @@ import { admissionApi, authApi, bedApi, dischargeApi, hospitalApi, patientApi } 
 import { getApiErrorMessage } from "@/services/api";
 import { useAuthStore } from "@/store/authStore";
 import { Button, Card, EmptyState, LoadingState, Modal, PageHeader, StatusBadge } from "@/components/ui/Primitives";
+import { AnimatedFilterTabs, Glass3DHero } from "@/components/ui/MotionPrimitives";
 import { formatDateTime } from "@/utils/format";
 import type { Admission } from "@/types";
 
@@ -133,6 +134,32 @@ export function AdmissionsPage() {
             </Button>
           )
         }
+      />
+
+      <Glass3DHero
+        imageSrc="/images/icu-suite-3d.jpg"
+        imageAlt="Inpatient ICU and Ward Bed Occupancy"
+        badge="Inpatient Capacity & Discharge Intake"
+        title="Active Inpatient Admissions & Readiness Gate"
+        description="Transfer beds atomically, monitor acuity across wards, and authorize medical readiness to trigger parallel clearances."
+        metrics={[
+          { label: "Total Shown", value: data?.results.length ?? 0 },
+          { label: "Admitted", value: (data?.results || []).filter((a) => a.status === "ADMITTED").length, accent: "text-sky-300" },
+          { label: "Clearing Exit", value: (data?.results || []).filter((a) => a.status === "DISCHARGE_IN_PROGRESS").length, accent: "text-teal-300" },
+          { label: "Free Beds", value: beds?.results?.length ?? 0, accent: "text-emerald-300" },
+        ]}
+      />
+
+      <AnimatedFilterTabs
+        layoutId="admissions-filter"
+        active={statusFilter}
+        onChange={setStatusFilter}
+        tabs={[
+          { id: "", label: "All Admissions" },
+          { id: "ADMITTED", label: "Admitted" },
+          { id: "DISCHARGE_IN_PROGRESS", label: "Discharge In Progress" },
+          { id: "DISCHARGED", label: "Discharged" },
+        ]}
       />
 
       <Card className="p-4">

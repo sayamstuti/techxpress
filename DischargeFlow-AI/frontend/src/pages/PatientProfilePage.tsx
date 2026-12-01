@@ -5,6 +5,7 @@ import { ArrowLeft, BedDouble, Edit3 } from "lucide-react";
 import { patientApi } from "@/services/endpoints";
 import { getApiErrorMessage } from "@/services/api";
 import { Button, Card, CardHeader, LoadingState, Modal, PageHeader, StatusBadge } from "@/components/ui/Primitives";
+import { Glass3DHero, MotionFadeIn, Tilt3DCard } from "@/components/ui/MotionPrimitives";
 import { formatDate, formatDateTime } from "@/utils/format";
 
 export function PatientProfilePage() {
@@ -75,40 +76,56 @@ export function PatientProfilePage() {
         }
       />
 
+      <Glass3DHero
+        imageSrc="/images/nursing-station-3d.jpg"
+        imageAlt="Patient Clinical Record Chart"
+        badge="Longitudinal Patient EHR"
+        title={`${patient.full_name} — Inpatient & Discharge History`}
+        description="Inspect documented allergies, insurance coverage, blood type, and active or historical inpatient episodes."
+        metrics={[
+          { label: "MRN", value: patient.mrn },
+          { label: "Encounters", value: admissions.length, accent: "text-teal-300" },
+          { label: "Blood Type", value: patient.blood_group || "—", accent: "text-sky-300" },
+          { label: "Status", value: patient.active_admission_id ? "Admitted" : "Outpatient", accent: "text-emerald-300" },
+        ]}
+      />
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card className="p-5 lg:col-span-1">
-          <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-500">Clinical & Contact Details</h3>
-          <dl className="space-y-3 text-sm">
-            <div>
-              <dt className="text-xs text-slate-500">Blood Group</dt>
-              <dd className="font-medium text-navy-900">{patient.blood_group || "—"}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-slate-500">Phone / Email</dt>
-              <dd className="font-medium text-navy-900">{patient.phone || "—"} • {patient.email || "—"}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-slate-500">Insurance</dt>
-              <dd className="font-medium text-navy-900">
-                {patient.insurance_provider || "Self-Pay"} ({patient.insurance_policy_number || "N/A"})
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-slate-500">Allergies</dt>
-              <dd className="font-medium text-rose-700">{patient.allergies || "None documented"}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-slate-500">Chronic Conditions</dt>
-              <dd className="font-medium text-navy-900">{patient.chronic_conditions || "None documented"}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-slate-500">Emergency Contact</dt>
-              <dd className="font-medium text-navy-900">
-                {patient.emergency_contact_name || "—"} ({patient.emergency_contact_phone || "—"})
-              </dd>
-            </div>
-          </dl>
-        </Card>
+        <MotionFadeIn className="lg:col-span-1">
+          <Tilt3DCard className="p-5" intensity={4}>
+            <h3 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-500">Clinical & Contact Details</h3>
+            <dl className="space-y-3 text-sm">
+              <div>
+                <dt className="text-xs text-slate-500">Blood Group</dt>
+                <dd className="font-medium text-navy-900">{patient.blood_group || "—"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">Phone / Email</dt>
+                <dd className="font-medium text-navy-900">{patient.phone || "—"} • {patient.email || "—"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">Insurance</dt>
+                <dd className="font-medium text-navy-900">
+                  {patient.insurance_provider || "Self-Pay"} ({patient.insurance_policy_number || "N/A"})
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">Allergies</dt>
+                <dd className="font-medium text-rose-700">{patient.allergies || "None documented"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">Chronic Conditions</dt>
+                <dd className="font-medium text-navy-900">{patient.chronic_conditions || "None documented"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500">Emergency Contact</dt>
+                <dd className="font-medium text-navy-900">
+                  {patient.emergency_contact_name || "—"} ({patient.emergency_contact_phone || "—"})
+                </dd>
+              </div>
+            </dl>
+          </Tilt3DCard>
+        </MotionFadeIn>
 
         <Card className="lg:col-span-2">
           <CardHeader title="Admission History" subtitle="All inpatient encounters for this patient" />

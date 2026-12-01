@@ -46,7 +46,7 @@ test.describe("DischargeFlow AI End-to-End Journeys", () => {
     await page.locator('input[name="last_name"]').fill("Verified");
     await page.locator('input[name="date_of_birth"]').fill("1984-07-19");
     await page.getByRole("button", { name: "Save Patient Record" }).click();
-    await expect(page.getByText("Playwright Verified")).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole("heading", { name: "Playwright Verified", exact: true })).toBeVisible({ timeout: 10000 });
 
     // 6. Discharge Queue -> Tracker -> Run AI Risk Score
     await page.getByRole("link", { name: "Discharge Queue" }).click();

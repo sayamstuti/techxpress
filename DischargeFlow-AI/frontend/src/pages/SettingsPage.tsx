@@ -4,6 +4,7 @@ import { Plus, Save } from "lucide-react";
 import { auditAndSettingsApi, hospitalApi } from "@/services/endpoints";
 import { getApiErrorMessage } from "@/services/api";
 import { Button, Card, CardHeader, LoadingState, Modal, PageHeader } from "@/components/ui/Primitives";
+import { Glass3DHero, Tilt3DCard } from "@/components/ui/MotionPrimitives";
 
 export function SettingsPage() {
   const queryClient = useQueryClient();
@@ -72,48 +73,66 @@ export function SettingsPage() {
         }
       />
 
+      <Glass3DHero
+        imageSrc="/images/ward-bed-3d.jpg"
+        imageAlt="Hospital Infrastructure Configuration"
+        badge="Hospital Infrastructure & SLA Policy"
+        title="Ward Capacity & Automation Policy Studio"
+        description="Configure inpatient clinical wings, default SLA escalation thresholds, and automated notification rules."
+        metrics={[
+          { label: "Wards", value: wards?.results.length ?? 0 },
+          { label: "Total Beds", value: (wards?.results || []).reduce((acc, w) => acc + (w.capacity || 0), 0), accent: "text-teal-300" },
+          { label: "Policy Keys", value: settings?.results.length ?? 0, accent: "text-sky-300" },
+          { label: "Sync Mode", value: "Live", accent: "text-emerald-300" },
+        ]}
+      />
+
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader title="Configured Hospital Wards" />
-          <div className="divide-y divide-slate-100">
-            {(wards?.results || []).map((w) => (
-              <div key={w.id} className="flex items-center justify-between px-5 py-3 text-sm">
-                <div>
-                  <div className="font-semibold text-navy-900">{w.name} ({w.code})</div>
-                  <div className="text-xs text-slate-500">{w.ward_type} • {w.floor}</div>
+        <Tilt3DCard intensity={4}>
+          <Card className="border-0 shadow-none">
+            <CardHeader title="Configured Hospital Wards" />
+            <div className="divide-y divide-slate-100">
+              {(wards?.results || []).map((w) => (
+                <div key={w.id} className="flex items-center justify-between px-5 py-3 text-sm">
+                  <div>
+                    <div className="font-semibold text-navy-900">{w.name} ({w.code})</div>
+                    <div className="text-xs text-slate-500">{w.ward_type} • {w.floor}</div>
+                  </div>
+                  <span className="text-xs font-medium text-teal-700">Capacity: {w.capacity}</span>
                 </div>
-                <span className="text-xs font-medium text-teal-700">Capacity: {w.capacity}</span>
-              </div>
-            ))}
-          </div>
-        </Card>
+              ))}
+            </div>
+          </Card>
+        </Tilt3DCard>
 
-        <Card>
-          <CardHeader title="Operational System Settings" />
-          <div className="divide-y divide-slate-100">
-            {(settings?.results || []).map((s: any) => (
-              <div key={s.id} className="px-5 py-3">
-                <div className="font-mono text-xs font-bold text-navy-900">{s.key}</div>
-                <div className="mt-1 text-xs text-slate-500">{s.description}</div>
-                <pre className="mt-2 rounded bg-slate-50 p-2 text-xs text-navy-800">{JSON.stringify(s.value, null, 2)}</pre>
-              </div>
-            ))}
-          </div>
-          <form onSubmit={handleCreateSetting} className="space-y-3 border-t border-slate-100 p-5">
-            <div className="text-xs font-semibold uppercase text-slate-500">Add / Register Setting</div>
-            <input required placeholder="Setting Key (e.g., escalation_minutes)" value={settingKey} onChange={(e) => setSettingKey(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-            <input required placeholder='JSON Value (e.g., {"threshold": 15})' value={settingVal} onChange={(e) => setSettingVal(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs" />
-            <input placeholder="Description" value={settingDesc} onChange={(e) => setSettingDesc(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-            <Button type="submit" size="sm">
-              <Save className="h-3.5 w-3.5" />
-              Save Setting
-            </Button>
-          </form>
-        </Card>
+        <Tilt3DCard intensity={4}>
+          <Card className="border-0 shadow-none">
+            <CardHeader title="Operational System Settings" />
+            <div className="divide-y divide-slate-100">
+              {(settings?.results || []).map((s: any) => (
+                <div key={s.id} className="px-5 py-3">
+                  <div className="font-mono text-xs font-bold text-navy-900">{s.key}</div>
+                  <div className="mt-1 text-xs text-slate-500">{s.description}</div>
+                  <pre className="mt-2 rounded bg-slate-50 p-2 text-xs text-navy-800">{JSON.stringify(s.value, null, 2)}</pre>
+                </div>
+              ))}
+            </div>
+            <form onSubmit={handleCreateSetting} className="space-y-3 border-t border-slate-100 p-5">
+              <div className="text-xs font-semibold uppercase text-slate-500">Add / Register Setting</div>
+              <input required placeholder="Setting Key (e.g., escalation_minutes)" value={settingKey} onChange={(e) => setSettingKey(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <input required placeholder='JSON Value (e.g., {"threshold": 15})' value={settingVal} onChange={(e) => setSettingVal(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs" />
+              <input placeholder="Description" value={settingDesc} onChange={(e) => setSettingDesc(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <Button type="submit" size="sm">
+                <Save className="h-3.5 w-3.5" />
+                Save Setting
+              </Button>
+            </form>
+          </Card>
+        </Tilt3DCard>
       </div>
 
       <Modal open={wardModal} onClose={() => setWardModal(false)} title="Create Hospital Ward">

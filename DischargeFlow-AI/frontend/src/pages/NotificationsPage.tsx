@@ -1,12 +1,15 @@
-import React from "react";
+import React, { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { motion } from "framer-motion";
 import { Bell, CheckCheck } from "lucide-react";
 import { notificationApi } from "@/services/endpoints";
 import { Button, Card, EmptyState, LoadingState, PageHeader, StatusBadge } from "@/components/ui/Primitives";
+import { AnimatedFilterTabs, Glass3DHero } from "@/components/ui/MotionPrimitives";
 import { formatDateTime } from "@/utils/format";
 
 export function NotificationsPage() {
   const queryClient = useQueryClient();
+  const [filterTab, setFilterTab] = useState("ALL");
   const { data, isLoading } = useQuery({
     queryKey: ["notifications"],
     queryFn: () => notificationApi.list(),
@@ -22,6 +25,16 @@ export function NotificationsPage() {
     queryClient.invalidateQueries({ queryKey: ["notifications"] });
   };
 
+  const allItems = data?.results || [];
+  const filtered = useMemo(() => {
+    if (filterTab === "UNREAD") return allItems.filter((n) => !n.is_read);
+    if (filterTab === "CRITICAL") return allItems.filter((n) => n.severity === "CRITICAL" || n.severity === "WARNING");
+    return allItems;
+  }, [allItems, filterTab]);
+
+  const unreadCount = allItems.filter((n) => !n.is_read).length;
+  const criticalCount = allItems.filter((n) => n.severity === "CRITICAL").length;
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -35,16 +48,45 @@ export function NotificationsPage() {
         }
       />
 
+      <Glass3DHero
+        imageSrc="/images/dept-command-3d.jpg"
+        imageAlt="Notification Escalation Telemetry"
+        badge="WebSocket Alert Dispatcher"
+        badgeColor={criticalCount > 0 ? "rose" : "teal"}
+        title="Real-Time SLA & Escalation Event Stream"
+        description="Receive automatic overdue clearance reminders, AI high-risk alerts, and physician clinical hold notices."
+        metrics={[
+          { label: "Total Alerts", value: allItems.length },
+          { label: "Unread", value: unreadCount, accent: "text-teal-300" },
+          { label: "Critical", value: criticalCount, accent: criticalCount > 0 ? "text-rose-300" : "text-emerald-300" },
+          { label: "Read", value: allItems.length - unreadCount },
+        ]}
+      />
+
+      <AnimatedFilterTabs
+        layoutId="notif-filter"
+        active={filterTab}
+        onChange={setFilterTab}
+        tabs={[
+          { id: "ALL", label: "All Notifications", count: allItems.length },
+          { id: "UNREAD", label: "Unread", count: unreadCount },
+          { id: "CRITICAL", label: "High / Critical", count: allItems.filter((n) => n.severity === "CRITICAL" || n.severity === "WARNING").length },
+        ]}
+      />
+
       <Card>
         {isLoading ? (
           <LoadingState />
-        ) : !data?.results.length ? (
-          <div className="p-6"><EmptyState title="No notifications yet" /></div>
+        ) : !filtered.length ? (
+          <div className="p-6"><EmptyState title="No notifications in this view" /></div>
         ) : (
           <div className="divide-y divide-slate-100">
-            {data.results.map((n) => (
-              <div
+            {filtered.map((n, idx) => (
+              <motion.div
                 key={n.id}
+                initial={{ opacity: 0, x: -6 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: Math.min(idx * 0.03, 0.25) }}
                 className={`flex flex-wrap items-start justify-between gap-4 px-5 py-4 ${
                   n.is_read ? "bg-white" : "bg-teal-50/40"
                 }`}
@@ -72,7 +114,7 @@ export function NotificationsPage() {
                     Mark Read
                   </Button>
                 )}
-              </div>
+              </motion.div>
             ))}
           </div>
         )}

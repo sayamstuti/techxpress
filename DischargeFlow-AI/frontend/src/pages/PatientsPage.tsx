@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Search, UserPlus, Eye } from "lucide-react";
 import { patientApi } from "@/services/endpoints";
 import { Button, Card, EmptyState, LoadingState, PageHeader, StatusBadge } from "@/components/ui/Primitives";
+import { Glass3DHero } from "@/components/ui/MotionPrimitives";
 import { formatDate } from "@/utils/format";
 
 export function PatientsPage() {
@@ -31,6 +32,20 @@ export function PatientsPage() {
             Register Patient
           </Button>
         }
+      />
+
+      <Glass3DHero
+        imageSrc="/images/surgical-suite-3d.jpg"
+        imageAlt="Clinical Registry Command Suite"
+        badge="Hospital EHR Master Index"
+        title="Clinical Patient Registry & Episode Lookup"
+        description="Inspect demographic profiles, insurance pre-authorization coverage, blood types, and live inpatient status."
+        metrics={[
+          { label: "Total Records", value: data?.results.length ?? 0 },
+          { label: "Inpatients", value: (data?.results || []).filter((p) => Boolean(p.active_admission_id)).length, accent: "text-teal-300" },
+          { label: "Insured", value: (data?.results || []).filter((p) => Boolean(p.insurance_provider)).length, accent: "text-sky-300" },
+          { label: "Outpatients", value: (data?.results || []).filter((p) => !p.active_admission_id).length, accent: "text-emerald-300" },
+        ]}
       />
 
       <Card className="p-4">

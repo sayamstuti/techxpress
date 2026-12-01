@@ -4,6 +4,7 @@ import { UserPlus } from "lucide-react";
 import { authApi, hospitalApi } from "@/services/endpoints";
 import { getApiErrorMessage } from "@/services/api";
 import { Button, Card, CardHeader, LoadingState, Modal, PageHeader, StatusBadge } from "@/components/ui/Primitives";
+import { Glass3DHero, MotionFadeIn, Tilt3DCard } from "@/components/ui/MotionPrimitives";
 
 export function UsersRolesPage() {
   const queryClient = useQueryClient();
@@ -64,13 +65,29 @@ export function UsersRolesPage() {
         }
       />
 
+      <Glass3DHero
+        imageSrc="/images/dept-command-3d.jpg"
+        imageAlt="Hospital RBAC Security Console"
+        badge="Zero-Trust Clinical RBAC"
+        title="Hospital Staff Provisioning & Role Matrix"
+        description="Enforce least-privilege permissions across Physicians, Billing, Pharmacy, Nursing, Transport, Auditors, and Admins."
+        metrics={[
+          { label: "Total Users", value: users?.results.length ?? 0 },
+          { label: "Active Staff", value: (users?.results || []).filter((u) => u.is_active).length, accent: "text-emerald-300" },
+          { label: "RBAC Roles", value: roles?.length ?? 8, accent: "text-teal-300" },
+          { label: "JWT Auth", value: "Scoped", accent: "text-sky-300" },
+        ]}
+      />
+
       <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-        {(roles || []).map((r) => (
-          <Card key={r.id} className="p-4">
-            <div className="text-xs font-bold text-teal-700">{r.name}</div>
-            <div className="mt-0.5 text-sm font-semibold text-navy-900">{r.display_name}</div>
-            <div className="mt-1 text-xs text-slate-500">{r.description}</div>
-          </Card>
+        {(roles || []).map((r, idx) => (
+          <MotionFadeIn key={r.id} delay={idx * 0.03}>
+            <Tilt3DCard className="p-4">
+              <div className="text-xs font-bold text-teal-700">{r.name}</div>
+              <div className="mt-0.5 text-sm font-semibold text-navy-900">{r.display_name}</div>
+              <div className="mt-1 text-xs text-slate-500">{r.description}</div>
+            </Tilt3DCard>
+          </MotionFadeIn>
         ))}
       </div>
 

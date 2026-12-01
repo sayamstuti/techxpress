@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Search, ShieldCheck } from "lucide-react";
 import { auditAndSettingsApi } from "@/services/endpoints";
 import { Card, LoadingState, PageHeader, StatusBadge } from "@/components/ui/Primitives";
+import { Glass3DHero } from "@/components/ui/MotionPrimitives";
 import { formatDateTime } from "@/utils/format";
 
 export function AuditLogsPage() {
@@ -25,6 +26,20 @@ export function AuditLogsPage() {
         description="HIPAA-grade chronological log of clinical authorizations, clearance transitions, bed releases, and auth events."
       />
 
+      <Glass3DHero
+        imageSrc="/images/ai-brain-medical-3d.jpg"
+        imageAlt="Immutable Compliance Ledger"
+        badge="HIPAA & Joint Commission Compliance"
+        title="Cryptographic-Grade Clinical & Operational Audit Log"
+        description="Every medical-ready signature, clinical hold, task claim, escalation, and data export is permanently recorded."
+        metrics={[
+          { label: "Events Loaded", value: data?.results.length ?? 0 },
+          { label: "Total Count", value: data?.count ?? 0, accent: "text-teal-300" },
+          { label: "Filter", value: actionFilter || "ALL" },
+          { label: "Tamper Proof", value: "Append Only", accent: "text-emerald-300" },
+        ]}
+      />
+
       <Card className="p-4">
         <div className="flex flex-wrap gap-3">
           <div className="relative min-w-[240px] flex-1">
@@ -40,6 +55,9 @@ export function AuditLogsPage() {
             <option value="">All Actions</option>
             <option value="CREATE">CREATE</option>
             <option value="UPDATE">UPDATE</option>
+            <option value="CLAIM">CLAIM</option>
+            <option value="ESCALATE">ESCALATE</option>
+            <option value="AI_BATCH_TRIAGE">AI_BATCH_TRIAGE</option>
             <option value="HOLD">HOLD</option>
             <option value="RELEASE_HOLD">RELEASE_HOLD</option>
             <option value="DEPART">DEPART</option>
