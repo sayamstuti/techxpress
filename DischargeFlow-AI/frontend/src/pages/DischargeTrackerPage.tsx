@@ -4,10 +4,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
+  ArrowRight,
   BedDouble,
   BrainCircuit,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   DoorOpen,
   Hand,
   Printer,
@@ -59,6 +62,7 @@ export function DischargeTrackerPage() {
 
   const [holdModalOpen, setHoldModalOpen] = useState(false);
   const [passportOpen, setPassportOpen] = useState(false);
+  const [copiedPassport, setCopiedPassport] = useState(false);
   const [holdReason, setHoldReason] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -434,9 +438,17 @@ export function DischargeTrackerPage() {
                   <div className="space-y-1.5 border-t border-slate-100 pt-3">
                     <div className="text-xs font-semibold uppercase text-slate-500">Case Operational Recommendations</div>
                     {activePrediction.recommended_actions.map((rec, idx) => (
-                      <div key={idx} className="rounded-lg border border-teal-100 bg-teal-50/50 px-3 py-2 text-xs">
-                        <span className="font-bold text-navy-900">{rec.title}: </span>
-                        <span className="text-slate-700">{rec.action}</span>
+                      <div key={idx} className="flex items-center justify-between gap-2 rounded-lg border border-teal-100 bg-teal-50/50 px-3 py-2 text-xs">
+                        <div>
+                          <span className="font-bold text-navy-900">{rec.title}: </span>
+                          <span className="text-slate-700">{rec.action}</span>
+                        </div>
+                        {rec.route && (
+                          <Button size="sm" variant="outline" onClick={() => navigate(rec.route)}>
+                            Open
+                            <ArrowRight className="h-3 w-3" />
+                          </Button>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -565,8 +577,27 @@ export function DischargeTrackerPage() {
             <div className="mt-1"><span className="font-bold text-navy-900">Clinical Hold Gate:</span> {dc.clinical_hold ? `BLOCKED — ${dc.clinical_hold_reason}` : "No active hold"}</div>
           </div>
 
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" onClick={() => setPassportOpen(false)}>Close</Button>
+            <Button
+              variant="outline"
+              onClick={async () => {
+                const lines = [
+                  `Discharge Passport — ${dc.case_number}`,
+                  `Patient: ${dc.patient_name} (${dc.patient_mrn})`,
+                  `Unit/Bed: ${dc.ward_name} Bed ${dc.bed_number || "—"} • Dest: ${dc.discharge_destination}`,
+                  `Progress: ${dc.completion_progress}% Cleared`,
+                  `Hold Gate: ${dc.clinical_hold ? `BLOCKED — ${dc.clinical_hold_reason}` : "Clear"}`,
+                  ...dc.clearance_tasks.map((t) => `- ${t.task_type}: ${t.status}`),
+                ];
+                await navigator.clipboard?.writeText(lines.join("\n"));
+                setCopiedPassport(true);
+                setTimeout(() => setCopiedPassport(false), 2000);
+              }}
+            >
+              {copiedPassport ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+              {copiedPassport ? "Copied" : "Copy Summary"}
+            </Button>
             <Button onClick={() => window.print()}>
               <Printer className="h-4 w-4" />
               Print Summary

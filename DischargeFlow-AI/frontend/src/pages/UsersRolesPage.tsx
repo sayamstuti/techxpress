@@ -1,13 +1,16 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { UserPlus } from "lucide-react";
 import { authApi, hospitalApi } from "@/services/endpoints";
 import { getApiErrorMessage } from "@/services/api";
-import { Button, Card, CardHeader, LoadingState, Modal, PageHeader, StatusBadge } from "@/components/ui/Primitives";
+import { Button, Card, CardHeader, EmptyState, LoadingState, Modal, PageHeader, SearchInput, StatusBadge } from "@/components/ui/Primitives";
 import { Glass3DHero, MotionFadeIn, Tilt3DCard } from "@/components/ui/MotionPrimitives";
+import { matchesSearchQuery } from "@/utils/format";
 
 export function UsersRolesPage() {
   const queryClient = useQueryClient();
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [firstName, setFirstName] = useState("");
@@ -21,6 +24,16 @@ export function UsersRolesPage() {
   const { data: users, isLoading } = useQuery({ queryKey: ["users"], queryFn: () => authApi.users({ page_size: "100" }) });
   const { data: roles } = useQuery({ queryKey: ["roles"], queryFn: authApi.roles });
   const { data: depts } = useQuery({ queryKey: ["departments"], queryFn: () => hospitalApi.departments({ page_size: "50" }) });
+
+  const filteredUsers = useMemo(
+    () =>
+      (users?.results || []).filter(
+        (u) =>
+          (!roleFilter || u.role_name === roleFilter) &&
+          matchesSearchQuery(search, [u.full_name, u.email, u.role_display, u.department_name])
+      ),
+    [users, roleFilter, search]
+  );
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -92,9 +105,33 @@ export function UsersRolesPage() {
       </div>
 
       <Card>
-        <CardHeader title="Hospital Staff Directory" />
+        <CardHeader
+          title="Hospital Staff Directory"
+          actions={
+            <div className="flex flex-wrap items-center gap-2.5">
+              <SearchInput
+                value={search}
+                onChange={setSearch}
+                placeholder="Filter staff, email, dept..."
+                className="w-56"
+              />
+              <select
+                value={roleFilter}
+                onChange={(e) => setRoleFilter(e.target.value)}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-navy-900"
+              >
+                <option value="">All Roles</option>
+                {(roles || []).map((r) => (
+                  <option key={r.id} value={r.name}>{r.display_name}</option>
+                ))}
+              </select>
+            </div>
+          }
+        />
         {isLoading ? (
           <LoadingState />
+        ) : !filteredUsers.length ? (
+          <div className="p-6"><EmptyState title="No staff accounts match the active filters" /></div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -109,7 +146,7 @@ export function UsersRolesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {(users?.results || []).map((u) => (
+                {filteredUsers.map((u) => (
                   <tr key={u.id}>
                     <td className="px-5 py-3 font-medium text-navy-900">{u.full_name}</td>
                     <td className="px-4 py-3 text-xs text-slate-600">{u.email}</td>
