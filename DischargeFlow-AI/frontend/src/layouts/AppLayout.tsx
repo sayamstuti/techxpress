@@ -88,7 +88,30 @@ export function AppLayout() {
   const { user, refreshToken, logout } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
-  const { connected } = useHospitalWebSocket();
+  const { connected, lastEvent } = useHospitalWebSocket();
+  const [liveToast, setLiveToast] = useState<{
+    title: string;
+    detail: string;
+    route: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!lastEvent) return;
+    const payload = (lastEvent.payload || {}) as Record<string, any>;
+    const title =
+      lastEvent.type === "notification"
+        ? String(payload.title || "New Operational Alert")
+        : `Live Sync: ${String(lastEvent.type || "update").replace(/[._]/g, " ")}`;
+    const detail = String(payload.message || payload.description || payload.case_number || "Hospital workflow updated");
+    const route = payload.discharge_case_id
+      ? `/discharges/${payload.discharge_case_id}`
+      : payload.related_model === "DischargeCase" && payload.related_id
+        ? `/discharges/${payload.related_id}`
+        : "/notifications";
+    setLiveToast({ title, detail, route });
+    const timer = window.setTimeout(() => setLiveToast(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [lastEvent]);
 
   const { data: unread } = useQuery({
     queryKey: ["notifications", "unread-count"],
@@ -435,6 +458,43 @@ export function AppLayout() {
                   )}
               </div>
             </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Live Real-Time WebSocket Toast */}
+      <AnimatePresence>
+        {liveToast && (
+          <motion.div
+            initial={{ opacity: 0, y: 20, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.96 }}
+            className="fixed bottom-5 right-5 z-40 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-teal-400/40 bg-navy-950/95 p-3.5 text-white shadow-2xl backdrop-blur-md"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  navigate(liveToast.route);
+                  setLiveToast(null);
+                }}
+                className="text-left"
+              >
+                <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-teal-300">
+                  <Activity className="h-3.5 w-3.5" />
+                  {liveToast.title}
+                </div>
+                <p className="mt-1 line-clamp-2 text-xs text-slate-200">{liveToast.detail}</p>
+              </button>
+              <button
+                type="button"
+                aria-label="Dismiss live update"
+                onClick={() => setLiveToast(null)}
+                className="rounded p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

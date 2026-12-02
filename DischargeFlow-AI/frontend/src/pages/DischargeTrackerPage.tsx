@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   BedDouble,
@@ -63,6 +64,8 @@ export function DischargeTrackerPage() {
   const [holdModalOpen, setHoldModalOpen] = useState(false);
   const [passportOpen, setPassportOpen] = useState(false);
   const [copiedPassport, setCopiedPassport] = useState(false);
+  const [delayTaskId, setDelayTaskId] = useState<string | null>(null);
+  const [delayReasonInput, setDelayReasonInput] = useState("");
   const [holdReason, setHoldReason] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -331,6 +334,48 @@ export function DischargeTrackerPage() {
                 </div>
               )}
 
+              {canModifyTask && delayTaskId === task.id && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!delayReasonInput.trim()) return;
+                    await handleInlineTaskAction(() =>
+                      clearanceApi.updateStatus(task.id, {
+                        status: "ON_HOLD",
+                        delay_reason: delayReasonInput.trim(),
+                      })
+                    );
+                    setDelayTaskId(null);
+                    setDelayReasonInput("");
+                  }}
+                  className="mt-3 space-y-2 rounded-lg border border-amber-200 bg-amber-50/60 p-3"
+                >
+                  <input
+                    required
+                    value={delayReasonInput}
+                    onChange={(e) => setDelayReasonInput(e.target.value)}
+                    placeholder="Reason for delay (e.g., Prior auth pending, ride delayed)..."
+                    className="w-full rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs"
+                  />
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      size="sm"
+                      type="button"
+                      variant="ghost"
+                      onClick={() => {
+                        setDelayTaskId(null);
+                        setDelayReasonInput("");
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                    <Button size="sm" type="submit" disabled={busy}>
+                      Save Delay Flag
+                    </Button>
+                  </div>
+                </form>
+              )}
+
               <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
                 {canModifyTask && task.status === "PENDING" && (
                   <Button
@@ -341,6 +386,20 @@ export function DischargeTrackerPage() {
                   >
                     <Hand className="h-3.5 w-3.5" />
                     Claim
+                  </Button>
+                )}
+                {canModifyTask && task.status !== "COMPLETED" && task.status !== "ON_HOLD" && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => {
+                      setDelayTaskId(task.id);
+                      setDelayReasonInput(task.delay_reason || "");
+                    }}
+                  >
+                    <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+                    Flag Delay
                   </Button>
                 )}
                 {canModifyTask && task.status !== "COMPLETED" && (
