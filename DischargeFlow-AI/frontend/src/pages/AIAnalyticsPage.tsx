@@ -17,6 +17,7 @@ import {
   YAxis,
 } from "recharts";
 import { analyticsApi } from "@/services/endpoints";
+import { getApiErrorMessage } from "@/services/api";
 import { useAuthStore } from "@/store/authStore";
 import { Button, Card, CardHeader, LoadingState, PageHeader, StatusBadge } from "@/components/ui/Primitives";
 import { AnimatedCounter, MotionFadeIn, PulseBeacon, Tilt3DCard } from "@/components/ui/MotionPrimitives";
@@ -34,6 +35,8 @@ export function AIAnalyticsPage() {
   const [training, setTraining] = useState(false);
   const [triaging, setTriaging] = useState(false);
   const [triageResult, setTriageResult] = useState<Record<string, any> | null>(null);
+  const [actionBanner, setActionBanner] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const { data: overview, isLoading } = useQuery({
     queryKey: ["ai", "overview"],
@@ -47,9 +50,14 @@ export function AIAnalyticsPage() {
 
   const handleRetrain = async () => {
     setTraining(true);
+    setActionError(null);
     try {
-      await analyticsApi.trainModels();
+      const res = await analyticsApi.trainModels();
       queryClient.invalidateQueries({ queryKey: ["ai"] });
+      const count = res?.active_models?.length ?? 2;
+      setActionBanner(`Benchmarked and refreshed ${count} active ML model(s).`);
+    } catch (err) {
+      setActionError(getApiErrorMessage(err));
     } finally {
       setTraining(false);
     }
@@ -57,11 +65,14 @@ export function AIAnalyticsPage() {
 
   const handleBatchTriage = async () => {
     setTriaging(true);
+    setActionError(null);
     try {
       const res = await analyticsApi.batchTriage();
       setTriageResult(res);
       queryClient.invalidateQueries({ queryKey: ["ai"] });
       queryClient.invalidateQueries({ queryKey: ["discharges"] });
+    } catch (err) {
+      setActionError(getApiErrorMessage(err));
     } finally {
       setTriaging(false);
     }
@@ -101,6 +112,18 @@ export function AIAnalyticsPage() {
           </div>
         }
       />
+
+      {actionError && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          {actionError}
+        </div>
+      )}
+
+      {actionBanner && (
+        <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-900">
+          {actionBanner}
+        </div>
+      )}
 
       {triageResult && (
         <MotionFadeIn>
@@ -438,7 +461,13 @@ export function AIAnalyticsPage() {
               <div key={p.id} className="px-5 py-3">
                 <div className="flex items-center justify-between">
                   <div>
-                    <span className="font-mono text-xs font-bold text-navy-900">{p.case_number}</span>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/discharges/${p.discharge_case}`)}
+                      className="font-mono text-xs font-bold text-teal-700 hover:underline"
+                    >
+                      {p.case_number}
+                    </button>
                     <span className="ml-2 text-xs text-slate-600">{p.patient_name}</span>
                   </div>
                   <StatusBadge status={p.risk_level} label={`${Math.round(p.delay_probability * 100)}% (${p.risk_level})`} />

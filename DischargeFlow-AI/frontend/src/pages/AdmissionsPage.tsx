@@ -1,11 +1,11 @@
 import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { ArrowRightLeft, CheckCircle, Plus, Search } from "lucide-react";
+import { ArrowRightLeft, CheckCircle, Plus } from "lucide-react";
 import { admissionApi, authApi, bedApi, dischargeApi, hospitalApi, patientApi } from "@/services/endpoints";
 import { getApiErrorMessage } from "@/services/api";
 import { useAuthStore } from "@/store/authStore";
-import { Button, Card, EmptyState, LoadingState, Modal, PageHeader, StatusBadge } from "@/components/ui/Primitives";
+import { Button, Card, EmptyState, LoadingState, Modal, PageHeader, SearchInput, StatusBadge } from "@/components/ui/Primitives";
 import { AnimatedFilterTabs, Glass3DHero } from "@/components/ui/MotionPrimitives";
 import { formatDateTime } from "@/utils/format";
 import type { Admission } from "@/types";
@@ -164,15 +164,12 @@ export function AdmissionsPage() {
 
       <Card className="p-4">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="relative min-w-[240px] flex-1">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search admission #, patient name, MRN, or diagnosis..."
-              className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm"
-            />
-          </div>
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Search admission #, patient name, MRN, or diagnosis..."
+            className="min-w-[240px] flex-1"
+          />
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
