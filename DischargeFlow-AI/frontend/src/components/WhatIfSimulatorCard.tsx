@@ -2,7 +2,14 @@ import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { RotateCcw, Sliders, Sparkles, TrendingDown } from "lucide-react";
 import { analyticsApi } from "@/services/endpoints";
+import { getApiErrorMessage } from "@/services/api";
 import { Button, Card, CardHeader } from "@/components/ui/Primitives";
+
+const SCENARIO_PRESETS = [
+  { label: "Express Exit (+2 Escorts, -30% Wait)", escorts: 2, billing: 30, pharmacy: 30, surge: 0 },
+  { label: "Surge Stress (+35% Volume)", escorts: 0, billing: 0, pharmacy: 0, surge: 35 },
+  { label: "Surge + Full Mitigation", escorts: 4, billing: 35, pharmacy: 35, surge: 35 },
+];
 
 export function WhatIfSimulatorCard() {
   const [extraEscorts, setExtraEscorts] = useState(2);
@@ -11,18 +18,29 @@ export function WhatIfSimulatorCard() {
   const [surgeLoad, setSurgeLoad] = useState(0);
   const [autoSync, setAutoSync] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [simError, setSimError] = useState<string | null>(null);
   const [result, setResult] = useState<Record<string, any> | null>(null);
 
-  const runSimulation = async () => {
+  const runSimulation = async (overrides?: {
+    extra_transport_escorts: number;
+    billing_speedup_pct: number;
+    pharmacy_speedup_pct: number;
+    surge_load_pct: number;
+  }) => {
     setLoading(true);
+    setSimError(null);
     try {
-      const res = await analyticsApi.simulate({
-        extra_transport_escorts: extraEscorts,
-        billing_speedup_pct: billingSpeedup,
-        pharmacy_speedup_pct: pharmacySpeedup,
-        surge_load_pct: surgeLoad,
-      });
+      const res = await analyticsApi.simulate(
+        overrides || {
+          extra_transport_escorts: extraEscorts,
+          billing_speedup_pct: billingSpeedup,
+          pharmacy_speedup_pct: pharmacySpeedup,
+          surge_load_pct: surgeLoad,
+        }
+      );
       setResult(res);
+    } catch (err) {
+      setSimError(getApiErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -63,13 +81,42 @@ export function WhatIfSimulatorCard() {
               <RotateCcw className="h-3.5 w-3.5" />
               Reset
             </Button>
-            <Button size="sm" onClick={runSimulation} loading={loading}>
+            <Button size="sm" onClick={() => runSimulation()} loading={loading}>
               <Sparkles className="h-3.5 w-3.5" />
               Run ML Simulation
             </Button>
           </div>
         }
       />
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/70 px-5 py-2.5 text-xs">
+        <span className="font-semibold text-slate-500">Quick Scenarios:</span>
+        {SCENARIO_PRESETS.map((p) => (
+          <button
+            key={p.label}
+            type="button"
+            onClick={() => {
+              setExtraEscorts(p.escorts);
+              setBillingSpeedup(p.billing);
+              setPharmacySpeedup(p.pharmacy);
+              setSurgeLoad(p.surge);
+              runSimulation({
+                extra_transport_escorts: p.escorts,
+                billing_speedup_pct: p.billing,
+                pharmacy_speedup_pct: p.pharmacy,
+                surge_load_pct: p.surge,
+              });
+            }}
+            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-medium text-navy-800 transition hover:border-teal-400 hover:bg-teal-50"
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+      {simError && (
+        <div className="mx-5 mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+          {simError}
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-6 p-5 lg:grid-cols-2">
         <div className="space-y-4">
           <div>

@@ -109,7 +109,17 @@ export function PatientRegisterPage() {
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-600">Blood Group</label>
-                <input {...register("blood_group")} placeholder="O+" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                <select {...register("blood_group")} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                  <option value="O+">O+</option>
+                  <option value="O-">O-</option>
+                  <option value="A+">A+</option>
+                  <option value="A-">A-</option>
+                  <option value="B+">B+</option>
+                  <option value="B-">B-</option>
+                  <option value="AB+">AB+</option>
+                  <option value="AB-">AB-</option>
+                  <option value="">Unknown</option>
+                </select>
               </div>
             </div>
             <div>
@@ -119,6 +129,7 @@ export function PatientRegisterPage() {
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-600">Email</label>
               <input type="email" {...register("email")} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              {errors.email && <p className="mt-1 text-xs text-rose-600">{errors.email.message}</p>}
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-600">Insurance Provider</label>

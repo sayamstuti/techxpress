@@ -2,6 +2,21 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/store/authStore";
 
+const HOSPITAL_EVENT_QUERY_KEYS = [
+  "dashboard",
+  "discharges",
+  "clearances",
+  "billing",
+  "pharmacy",
+  "nursing",
+  "transport",
+  "admissions",
+  "patients",
+  "beds",
+  "ai",
+  "audit-logs",
+];
+
 export function useHospitalWebSocket() {
   const accessToken = useAuthStore((s) => s.accessToken);
   const queryClient = useQueryClient();
@@ -37,11 +52,9 @@ export function useHospitalWebSocket() {
             const msg = JSON.parse(event.data);
             if (msg.type === "hospital_event") {
               setLastEvent({ type: msg.event_type, payload: msg.payload, timestamp: msg.timestamp });
-              queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-              queryClient.invalidateQueries({ queryKey: ["discharges"] });
-              queryClient.invalidateQueries({ queryKey: ["clearances"] });
-              queryClient.invalidateQueries({ queryKey: ["beds"] });
-              queryClient.invalidateQueries({ queryKey: ["ai"] });
+              HOSPITAL_EVENT_QUERY_KEYS.forEach((key) => {
+                queryClient.invalidateQueries({ queryKey: [key] });
+              });
             } else if (msg.type === "notification") {
               setLastEvent({ type: "notification", payload: msg.notification });
               queryClient.invalidateQueries({ queryKey: ["notifications"] });
