@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Save } from "lucide-react";
+import { Edit3, Plus, Save } from "lucide-react";
 import { auditAndSettingsApi, hospitalApi } from "@/services/endpoints";
 import { getApiErrorMessage } from "@/services/api";
 import { Button, Card, CardHeader, LoadingState, Modal, PageHeader } from "@/components/ui/Primitives";
@@ -13,6 +13,7 @@ export function SettingsPage() {
   const [wardCode, setWardCode] = useState("");
   const [wardType, setWardType] = useState("GENERAL");
   const [wardFloor, setWardFloor] = useState("1st Floor");
+  const [editingSettingId, setEditingSettingId] = useState<string | null>(null);
   const [settingKey, setSettingKey] = useState("");
   const [settingVal, setSettingVal] = useState("{}");
   const [settingDesc, setSettingDesc] = useState("");
@@ -40,19 +41,39 @@ export function SettingsPage() {
     }
   };
 
-  const handleCreateSetting = async (e: React.FormEvent) => {
+  const resetSettingForm = () => {
+    setEditingSettingId(null);
+    setSettingKey("");
+    setSettingVal("{}");
+    setSettingDesc("");
+  };
+
+  const handleSaveSetting = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    let parsedVal: unknown;
     try {
-      await auditAndSettingsApi.createSetting({
-        key: settingKey,
-        value: JSON.parse(settingVal),
-        description: settingDesc,
-      });
+      parsedVal = JSON.parse(settingVal);
+    } catch {
+      setError("Setting value must be valid JSON (e.g., {\"threshold\": 15}).");
+      return;
+    }
+    try {
+      if (editingSettingId) {
+        await auditAndSettingsApi.updateSetting(editingSettingId, {
+          key: settingKey,
+          value: parsedVal,
+          description: settingDesc,
+        });
+      } else {
+        await auditAndSettingsApi.createSetting({
+          key: settingKey,
+          value: parsedVal,
+          description: settingDesc,
+        });
+      }
       queryClient.invalidateQueries({ queryKey: ["settings"] });
-      setSettingKey("");
-      setSettingVal("{}");
-      setSettingDesc("");
+      resetSettingForm();
     } catch (err) {
       setError(getApiErrorMessage(err));
     }
@@ -115,20 +136,49 @@ export function SettingsPage() {
             <div className="divide-y divide-slate-100">
               {(settings?.results || []).map((s: any) => (
                 <div key={s.id} className="px-5 py-3">
-                  <div className="font-mono text-xs font-bold text-navy-900">{s.key}</div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="font-mono text-xs font-bold text-navy-900">{s.key}</div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setError(null);
+                        setEditingSettingId(s.id);
+                        setSettingKey(s.key);
+                        setSettingVal(JSON.stringify(s.value, null, 2));
+                        setSettingDesc(s.description || "");
+                      }}
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                      Edit
+                    </Button>
+                  </div>
                   <div className="mt-1 text-xs text-slate-500">{s.description}</div>
                   <pre className="mt-2 rounded bg-slate-50 p-2 text-xs text-navy-800">{JSON.stringify(s.value, null, 2)}</pre>
                 </div>
               ))}
             </div>
-            <form onSubmit={handleCreateSetting} className="space-y-3 border-t border-slate-100 p-5">
-              <div className="text-xs font-semibold uppercase text-slate-500">Add / Register Setting</div>
-              <input required placeholder="Setting Key (e.g., escalation_minutes)" value={settingKey} onChange={(e) => setSettingKey(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-              <input required placeholder='JSON Value (e.g., {"threshold": 15})' value={settingVal} onChange={(e) => setSettingVal(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs" />
+            <form onSubmit={handleSaveSetting} className="space-y-3 border-t border-slate-100 p-5">
+              <div className="flex items-center justify-between">
+                <div className="text-xs font-semibold uppercase text-slate-500">
+                  {editingSettingId ? `Editing Setting: ${settingKey}` : "Add / Register Setting"}
+                </div>
+                {editingSettingId && (
+                  <button
+                    type="button"
+                    onClick={resetSettingForm}
+                    className="text-xs font-medium text-slate-500 hover:text-navy-900"
+                  >
+                    Cancel Edit
+                  </button>
+                )}
+              </div>
+              <input required placeholder="Setting Key (e.g., escalation_minutes)" value={settingKey} onChange={(e) => setSettingKey(e.target.value)} readOnly={Boolean(editingSettingId)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm read-only:bg-slate-50" />
+              <textarea required rows={3} placeholder='JSON Value (e.g., {"threshold": 15})' value={settingVal} onChange={(e) => setSettingVal(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs" />
               <input placeholder="Description" value={settingDesc} onChange={(e) => setSettingDesc(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
               <Button type="submit" size="sm">
                 <Save className="h-3.5 w-3.5" />
-                Save Setting
+                {editingSettingId ? "Update Setting" : "Save Setting"}
               </Button>
             </form>
           </Card>

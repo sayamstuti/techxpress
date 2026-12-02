@@ -107,11 +107,11 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: "login" | "
 
   useEffect(() => {
     if (signupOptions?.hospitals?.length && !regForm.getValues("hospital")) {
-      regForm.setValue("hospital", signupOptions.hospitals[0].id);
+      regForm.setValue("hospital", signupOptions.hospitals[0].id, { shouldValidate: true });
     }
     if (signupOptions?.roles?.length && !regForm.getValues("role")) {
       const docRole = signupOptions.roles.find((r) => r.name === "DOCTOR") || signupOptions.roles[0];
-      regForm.setValue("role", docRole.id);
+      regForm.setValue("role", docRole.id, { shouldValidate: true });
     }
   }, [signupOptions, regForm]);
 
@@ -484,6 +484,9 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: "login" | "
                           ))}
                         </select>
                       </div>
+                      {regForm.formState.errors.hospital && (
+                        <p className="mt-0.5 text-[11px] text-rose-600">{regForm.formState.errors.hospital.message}</p>
+                      )}
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-slate-600">Clinical Role *</label>
@@ -498,6 +501,9 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: "login" | "
                           </option>
                         ))}
                       </select>
+                      {regForm.formState.errors.role && (
+                        <p className="mt-0.5 text-[11px] text-rose-600">{regForm.formState.errors.role.message}</p>
+                      )}
                     </div>
                   </div>
 
@@ -574,7 +580,13 @@ export function LoginPage({ initialMode = "login" }: { initialMode?: "login" | "
                     </div>
                   </div>
 
-                  <Button type="submit" loading={regForm.formState.isSubmitting} className="w-full" size="lg">
+                  <Button
+                    type="submit"
+                    loading={regForm.formState.isSubmitting}
+                    disabled={!signupOptions}
+                    className="w-full"
+                    size="lg"
+                  >
                     <CheckCircle2 className="h-4 w-4" />
                     Register & Enter Command Center
                   </Button>

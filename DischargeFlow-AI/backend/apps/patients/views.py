@@ -44,7 +44,9 @@ class PatientViewSet(HospitalScopedMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=["get"])
     def history(self, request, pk=None):
         patient = self.get_object()
-        admissions = patient.admissions.select_related("ward", "bed", "attending_doctor").order_by("-admitted_at")
+        admissions = patient.admissions.select_related(
+            "ward", "bed", "attending_doctor", "discharge_case"
+        ).order_by("-admitted_at")
         data = [
             {
                 "id": str(a.id),
@@ -52,6 +54,8 @@ class PatientViewSet(HospitalScopedMixin, viewsets.ModelViewSet):
                 "status": a.status,
                 "ward": a.ward.name if a.ward else None,
                 "bed": a.bed.bed_number if a.bed else None,
+                "attending_doctor": a.attending_doctor.full_name if a.attending_doctor else None,
+                "discharge_case_id": str(dc.id) if (dc := getattr(a, "discharge_case", None)) else None,
                 "diagnosis": a.diagnosis,
                 "admitted_at": a.admitted_at,
                 "actual_discharge_at": a.actual_discharge_at,

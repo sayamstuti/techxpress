@@ -1,14 +1,19 @@
-import React from "react";
+import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Award, FileSpreadsheet, FileText } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { ArrowRight, Award, FileSpreadsheet, FileText } from "lucide-react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { analyticsApi, auditAndSettingsApi } from "@/services/endpoints";
+import { getApiErrorMessage } from "@/services/api";
 import { Button, Card, CardHeader, LoadingState, PageHeader, StatusBadge } from "@/components/ui/Primitives";
 import { AnimatedCounter, AnimatedProgressBar, Glass3DHero, MotionFadeIn, Tilt3DCard } from "@/components/ui/MotionPrimitives";
 import { formatDateTime } from "@/utils/format";
 
 export function ReportsPage() {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [exporting, setExporting] = useState<"csv" | "pdf" | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
   const { data: dash, isLoading } = useQuery({
     queryKey: ["dashboard"],
     queryFn: analyticsApi.dashboard,
@@ -32,15 +37,31 @@ export function ReportsPage() {
   };
 
   const handleExportCsv = async () => {
-    const blob = await auditAndSettingsApi.downloadCsv();
-    downloadBlob(blob, "dischargeflow_report.csv");
-    queryClient.invalidateQueries({ queryKey: ["report-logs"] });
+    setExporting("csv");
+    setExportError(null);
+    try {
+      const blob = await auditAndSettingsApi.downloadCsv();
+      downloadBlob(blob, "dischargeflow_report.csv");
+      queryClient.invalidateQueries({ queryKey: ["report-logs"] });
+    } catch (err) {
+      setExportError(getApiErrorMessage(err));
+    } finally {
+      setExporting(null);
+    }
   };
 
   const handleExportPdf = async () => {
-    const blob = await auditAndSettingsApi.downloadPdf();
-    downloadBlob(blob, "dischargeflow_executive_report.pdf");
-    queryClient.invalidateQueries({ queryKey: ["report-logs"] });
+    setExporting("pdf");
+    setExportError(null);
+    try {
+      const blob = await auditAndSettingsApi.downloadPdf();
+      downloadBlob(blob, "dischargeflow_executive_report.pdf");
+      queryClient.invalidateQueries({ queryKey: ["report-logs"] });
+    } catch (err) {
+      setExportError(getApiErrorMessage(err));
+    } finally {
+      setExporting(null);
+    }
   };
 
   if (isLoading || !dash) return <LoadingState />;
@@ -52,17 +73,23 @@ export function ReportsPage() {
         description="Analyze SLA compliance, discharge turnaround benchmarks, and export audited CSV/PDF reports."
         actions={
           <>
-            <Button variant="outline" onClick={handleExportCsv}>
+            <Button variant="outline" onClick={handleExportCsv} loading={exporting === "csv"} disabled={exporting !== null}>
               <FileSpreadsheet className="h-4 w-4 text-teal-600" />
               Export Discharges CSV
             </Button>
-            <Button onClick={handleExportPdf}>
+            <Button onClick={handleExportPdf} loading={exporting === "pdf"} disabled={exporting !== null}>
               <FileText className="h-4 w-4" />
               Export Executive PDF
             </Button>
           </>
         }
       />
+
+      {exportError && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          {exportError}
+        </div>
+      )}
 
       <Glass3DHero
         imageSrc="/images/hero-hospital-3d.jpg"
@@ -82,7 +109,17 @@ export function ReportsPage() {
         {dash.department_clearance_status.map((d, idx) => (
           <MotionFadeIn key={d.task_type} delay={idx * 0.05}>
             <Tilt3DCard className="p-4">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{d.label}</div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{d.label}</div>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/clearances/${d.task_type.toLowerCase()}`)}
+                  className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-teal-700 hover:underline"
+                >
+                  Desk
+                  <ArrowRight className="h-3 w-3" />
+                </button>
+              </div>
               <div className="mt-1 text-2xl font-extrabold text-navy-900">
                 <AnimatedCounter value={d.sla_compliance_pct} suffix="%" />
               </div>

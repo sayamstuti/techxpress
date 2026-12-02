@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, BedDouble, Edit3 } from "lucide-react";
+import { ArrowLeft, ArrowRight, BedDouble, ClipboardCheck, Edit3 } from "lucide-react";
 import { patientApi } from "@/services/endpoints";
 import { getApiErrorMessage } from "@/services/api";
 import { Button, Card, CardHeader, LoadingState, Modal, PageHeader, StatusBadge } from "@/components/ui/Primitives";
@@ -66,10 +66,15 @@ export function PatientProfilePage() {
               <Edit3 className="h-4 w-4" />
               Edit Chart
             </Button>
-            {!patient.active_admission_id && (
+            {!patient.active_admission_id ? (
               <Button onClick={() => navigate("/admissions")}>
                 <BedDouble className="h-4 w-4" />
                 Admit Patient
+              </Button>
+            ) : (
+              <Button variant="secondary" onClick={() => navigate("/admissions")}>
+                <ClipboardCheck className="h-4 w-4 text-teal-300" />
+                Manage Active Admission
               </Button>
             )}
           </>
@@ -142,12 +147,22 @@ export function PatientProfilePage() {
                     </div>
                     <div className="mt-1 text-sm font-medium text-navy-900">{adm.diagnosis}</div>
                     <div className="mt-0.5 text-xs text-slate-500">
-                      Ward: {adm.ward || "—"} • Bed: {adm.bed || "—"} • Admitted: {formatDateTime(adm.admitted_at)}
+                      Ward: {adm.ward || "—"} • Bed: {adm.bed || "—"}
+                      {adm.attending_doctor ? ` • Dr. ${adm.attending_doctor}` : ""} • Admitted:{" "}
+                      {formatDateTime(adm.admitted_at)}
                     </div>
                   </div>
-                  {adm.actual_discharge_at && (
-                    <div className="text-xs text-slate-500">Discharged: {formatDateTime(adm.actual_discharge_at)}</div>
-                  )}
+                  <div className="flex items-center gap-3">
+                    {adm.actual_discharge_at && (
+                      <div className="text-xs text-slate-500">Discharged: {formatDateTime(adm.actual_discharge_at)}</div>
+                    )}
+                    {adm.discharge_case_id && (
+                      <Button size="sm" onClick={() => navigate(`/discharges/${adm.discharge_case_id}`)}>
+                        Open Tracker
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </div>
                 </div>
               ))
             )}
