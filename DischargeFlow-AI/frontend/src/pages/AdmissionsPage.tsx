@@ -211,7 +211,13 @@ export function AdmissionsPage() {
                   <tr key={adm.id} className="hover:bg-slate-50/70">
                     <td className="px-5 py-3 font-mono text-xs font-semibold text-navy-800">{adm.admission_number}</td>
                     <td className="px-4 py-3">
-                      <div className="font-medium text-navy-900">{adm.patient_name}</div>
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/patients/${adm.patient}`)}
+                        className="text-left font-medium text-navy-900 hover:text-teal-700 hover:underline"
+                      >
+                        {adm.patient_name}
+                      </button>
                       <div className="text-xs text-slate-500">{adm.patient_mrn}</div>
                     </td>
                     <td className="px-4 py-3 text-slate-700">

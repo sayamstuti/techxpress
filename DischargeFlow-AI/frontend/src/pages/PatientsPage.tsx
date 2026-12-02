@@ -1,16 +1,17 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { Search, UserPlus, Eye } from "lucide-react";
 import { patientApi } from "@/services/endpoints";
 import { Button, Card, EmptyState, LoadingState, PageHeader, StatusBadge } from "@/components/ui/Primitives";
-import { Glass3DHero } from "@/components/ui/MotionPrimitives";
+import { AnimatedFilterTabs, Glass3DHero } from "@/components/ui/MotionPrimitives";
 import { formatDate } from "@/utils/format";
 
 export function PatientsPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [gender, setGender] = useState("");
+  const [admissionTab, setAdmissionTab] = useState("ALL");
 
   const { data, isLoading } = useQuery({
     queryKey: ["patients", search, gender],
@@ -20,6 +21,16 @@ export function PatientsPage() {
         ...(gender ? { gender } : {}),
       }),
   });
+
+  const allPatients = data?.results || [];
+  const filteredPatients = useMemo(() => {
+    if (admissionTab === "ADMITTED") return allPatients.filter((p) => Boolean(p.active_admission_id));
+    if (admissionTab === "OUTPATIENT") return allPatients.filter((p) => !p.active_admission_id);
+    return allPatients;
+  }, [allPatients, admissionTab]);
+
+  const inpatientCount = allPatients.filter((p) => Boolean(p.active_admission_id)).length;
+  const outpatientCount = allPatients.length - inpatientCount;
 
   return (
     <div className="space-y-6">
@@ -41,10 +52,21 @@ export function PatientsPage() {
         title="Clinical Patient Registry & Episode Lookup"
         description="Inspect demographic profiles, insurance pre-authorization coverage, blood types, and live inpatient status."
         metrics={[
-          { label: "Total Records", value: data?.results.length ?? 0 },
-          { label: "Inpatients", value: (data?.results || []).filter((p) => Boolean(p.active_admission_id)).length, accent: "text-teal-300" },
-          { label: "Insured", value: (data?.results || []).filter((p) => Boolean(p.insurance_provider)).length, accent: "text-sky-300" },
-          { label: "Outpatients", value: (data?.results || []).filter((p) => !p.active_admission_id).length, accent: "text-emerald-300" },
+          { label: "Total Records", value: allPatients.length },
+          { label: "Inpatients", value: inpatientCount, accent: "text-teal-300" },
+          { label: "Insured", value: allPatients.filter((p) => Boolean(p.insurance_provider)).length, accent: "text-sky-300" },
+          { label: "Outpatients", value: outpatientCount, accent: "text-emerald-300" },
+        ]}
+      />
+
+      <AnimatedFilterTabs
+        layoutId="patients-admission-filter"
+        active={admissionTab}
+        onChange={setAdmissionTab}
+        tabs={[
+          { id: "ALL", label: "All Patients", count: allPatients.length },
+          { id: "ADMITTED", label: "Active Inpatients", count: inpatientCount },
+          { id: "OUTPATIENT", label: "Outpatient / Discharged", count: outpatientCount },
         ]}
       />
 
@@ -75,7 +97,7 @@ export function PatientsPage() {
       <Card>
         {isLoading ? (
           <LoadingState />
-        ) : !data?.results.length ? (
+        ) : !filteredPatients.length ? (
           <div className="p-6">
             <EmptyState
               title="No patients found"
@@ -100,7 +122,7 @@ export function PatientsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {data.results.map((p) => (
+                {filteredPatients.map((p) => (
                   <tr key={p.id} className="hover:bg-slate-50/70">
                     <td className="px-5 py-3 font-mono text-xs font-semibold text-navy-800">{p.mrn}</td>
                     <td className="px-4 py-3 font-medium text-navy-900">{p.full_name}</td>

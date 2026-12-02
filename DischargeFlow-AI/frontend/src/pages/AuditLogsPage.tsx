@@ -1,12 +1,26 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Search, ShieldCheck } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { ArrowUpRight, Download, Search, ShieldCheck } from "lucide-react";
 import { auditAndSettingsApi } from "@/services/endpoints";
-import { Card, LoadingState, PageHeader, StatusBadge } from "@/components/ui/Primitives";
+import { Button, Card, EmptyState, LoadingState, PageHeader, StatusBadge } from "@/components/ui/Primitives";
 import { Glass3DHero } from "@/components/ui/MotionPrimitives";
 import { formatDateTime } from "@/utils/format";
 
+function escapeCsvField(val: unknown): string {
+  const s = String(val ?? "");
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+function getAuditTargetRoute(log: { resource_type?: string; resource_id?: string | null }): string | null {
+  if (!log.resource_id) return null;
+  if (log.resource_type === "DischargeCase") return `/discharges/${log.resource_id}`;
+  if (log.resource_type === "Patient") return `/patients/${log.resource_id}`;
+  return null;
+}
+
 export function AuditLogsPage() {
+  const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [actionFilter, setActionFilter] = useState("");
 
@@ -19,11 +33,38 @@ export function AuditLogsPage() {
       }),
   });
 
+  const rows = data?.results || [];
+
+  const handleExportCsv = () => {
+    const headers = ["Timestamp", "Actor Email", "Actor Role", "Action", "Resource Type", "Resource ID", "Description"];
+    const lines = [
+      headers.map(escapeCsvField).join(","),
+      ...rows.map((r: any) =>
+        [r.created_at, r.actor_email, r.actor_role, r.action, r.resource_type, r.resource_id || "", r.description]
+          .map(escapeCsvField)
+          .join(",")
+      ),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `dischargeflow_audit_logs_${actionFilter || "all"}.csv`.toLowerCase();
+    a.click();
+    window.URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Immutable Audit Trails"
         description="HIPAA-grade chronological log of clinical authorizations, clearance transitions, bed releases, and auth events."
+        actions={
+          <Button variant="outline" disabled={!rows.length} onClick={handleExportCsv}>
+            <Download className="h-4 w-4 text-teal-600" />
+            Export Filtered CSV
+          </Button>
+        }
       />
 
       <Glass3DHero
@@ -71,6 +112,8 @@ export function AuditLogsPage() {
       <Card>
         {isLoading ? (
           <LoadingState />
+        ) : !rows.length ? (
+          <div className="p-6"><EmptyState title="No audit events match the active filters" /></div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -84,23 +127,39 @@ export function AuditLogsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {(data?.results || []).map((log: any) => (
-                  <tr key={log.id} className="hover:bg-slate-50/60">
-                    <td className="px-5 py-3 text-xs text-slate-500">{formatDateTime(log.created_at)}</td>
-                    <td className="px-4 py-3">
-                      <div className="text-xs font-semibold text-navy-900">{log.actor_email}</div>
-                      <div className="text-[11px] text-slate-400">{log.actor_role}</div>
-                    </td>
-                    <td className="px-4 py-3"><StatusBadge status={log.action} /></td>
-                    <td className="px-4 py-3 font-mono text-xs text-slate-600">{log.resource_type}</td>
-                    <td className="px-4 py-3 text-xs text-slate-700">
-                      <span className="inline-flex items-center gap-1.5">
-                        <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-teal-600" />
-                        {log.description}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
+                {rows.map((log: any) => {
+                  const targetRoute = getAuditTargetRoute(log);
+                  return (
+                    <tr key={log.id} className="hover:bg-slate-50/60">
+                      <td className="px-5 py-3 text-xs text-slate-500">{formatDateTime(log.created_at)}</td>
+                      <td className="px-4 py-3">
+                        <div className="text-xs font-semibold text-navy-900">{log.actor_email}</div>
+                        <div className="text-[11px] text-slate-400">{log.actor_role}</div>
+                      </td>
+                      <td className="px-4 py-3"><StatusBadge status={log.action} /></td>
+                      <td className="px-4 py-3 font-mono text-xs text-slate-600">
+                        {targetRoute ? (
+                          <button
+                            type="button"
+                            onClick={() => navigate(targetRoute)}
+                            className="inline-flex items-center gap-1 font-semibold text-teal-700 hover:underline"
+                          >
+                            {log.resource_type}
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                          </button>
+                        ) : (
+                          log.resource_type
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-700">
+                        <span className="inline-flex items-center gap-1.5">
+                          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-teal-600" />
+                          {log.description}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
