@@ -107,6 +107,8 @@ test.describe("DischargeFlow AI End-to-End Journeys", () => {
     await page.getByRole("button", { name: "Hospital Admin" }).click();
     await page.locator("form").getByRole("button", { name: "Sign In" }).click();
     await expect(page.getByText("Hospital Discharge Command Center")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole("button", { name: /Department Workload Matrix/i })).toBeVisible();
+    await expect(page.getByText(/AI Engine Ready/i)).toBeVisible();
 
     // Open Live Shift Handoff Briefing 3D glass modal
     await page.getByRole("button", { name: /Shift Handoff Briefing/i }).click();
@@ -135,12 +137,19 @@ test.describe("DischargeFlow AI End-to-End Journeys", () => {
       }
       if (linkName === "Billing Clearance") {
         await expect(page.getByText("Financial Clearance & Insurance Verification")).toBeVisible();
+        await expect(page.getByPlaceholder(/Filter patient, MRN, case #, invoice/i)).toBeVisible();
       }
       if (linkName === "Pharmacy Clearance") {
         await expect(page.getByText("Medication Reconciliation & Rx Dispensing")).toBeVisible();
       }
       if (linkName === "Nursing Clearance") {
         await expect(page.getByText("Vitals Verification & Patient Education Desk")).toBeVisible();
+      }
+      if (linkName === "Audit Logs") {
+        await expect(page.getByRole("button", { name: /Export Filtered CSV/i })).toBeVisible();
+      }
+      if (linkName === "Users & Roles") {
+        await expect(page.getByPlaceholder(/Filter staff, email, dept/i)).toBeVisible();
       }
     }
 

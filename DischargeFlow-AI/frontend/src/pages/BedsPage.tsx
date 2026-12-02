@@ -26,6 +26,7 @@ export function BedsPage() {
   const [bedNumber, setBedNumber] = useState("");
   const [bedType, setBedType] = useState("STANDARD");
   const [error, setError] = useState<string | null>(null);
+  const [busyBedId, setBusyBedId] = useState<string | null>(null);
 
   const { data: beds, isLoading } = useQuery({
     queryKey: ["beds", wardFilter, statusFilter],
@@ -169,10 +170,19 @@ export function BedsPage() {
                   ) : b.current_patient?.discharge_case_id && canTransition ? (
                     <Button
                       size="sm"
+                      loading={busyBedId === b.id}
                       onClick={async () => {
-                        await dischargeApi.releaseBed(b.current_patient!.discharge_case_id!, "CLEANING");
-                        queryClient.invalidateQueries({ queryKey: ["beds"] });
-                        queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+                        setBusyBedId(b.id);
+                        setError(null);
+                        try {
+                          await dischargeApi.releaseBed(b.current_patient!.discharge_case_id!, "CLEANING");
+                          queryClient.invalidateQueries({ queryKey: ["beds"] });
+                          queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+                        } catch (err) {
+                          setError(getApiErrorMessage(err));
+                        } finally {
+                          setBusyBedId(null);
+                        }
                       }}
                     >
                       Release → Cleaning

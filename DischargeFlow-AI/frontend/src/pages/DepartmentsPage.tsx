@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { AlertTriangle, ArrowRight, BellRing, Building2, Clock } from "lucide-react";
 import { analyticsApi, clearanceApi, hospitalApi } from "@/services/endpoints";
+import { getApiErrorMessage } from "@/services/api";
 import { useAuthStore } from "@/store/authStore";
 import { Button, Card, CardHeader, LoadingState, PageHeader, StatusBadge } from "@/components/ui/Primitives";
 import { MotionFadeIn, PulseBeacon, Tilt3DCard } from "@/components/ui/MotionPrimitives";
@@ -16,6 +17,8 @@ export function DepartmentsPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [slaInput, setSlaInput] = useState<number>(45);
   const [bannerMsg, setBannerMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<"scan" | "escalate" | "sla" | null>(null);
 
   const { data: dash, isLoading } = useQuery({
     queryKey: ["dashboard"],
@@ -28,23 +31,48 @@ export function DepartmentsPage() {
   });
 
   const handleSaveSla = async (id: string) => {
-    await hospitalApi.updateDepartment(id, { default_sla_minutes: slaInput });
-    setEditingId(null);
-    queryClient.invalidateQueries({ queryKey: ["departments"] });
+    setBusyAction("sla");
+    setErrorMsg(null);
+    try {
+      await hospitalApi.updateDepartment(id, { default_sla_minutes: slaInput });
+      setEditingId(null);
+      setBannerMsg(`Updated SLA target to ${slaInput} minutes.`);
+      queryClient.invalidateQueries({ queryKey: ["departments"] });
+    } catch (err) {
+      setErrorMsg(getApiErrorMessage(err));
+    } finally {
+      setBusyAction(null);
+    }
   };
 
   const handleFlagOverdue = async () => {
-    const res = await clearanceApi.checkOverdue();
-    setBannerMsg(`SLA scan complete: ${res.flagged_overdue} task(s) flagged overdue.`);
-    queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-    queryClient.invalidateQueries({ queryKey: ["clearances"] });
+    setBusyAction("scan");
+    setErrorMsg(null);
+    try {
+      const res = await clearanceApi.checkOverdue();
+      setBannerMsg(`SLA scan complete: ${res.flagged_overdue} task(s) flagged overdue.`);
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["clearances"] });
+    } catch (err) {
+      setErrorMsg(getApiErrorMessage(err));
+    } finally {
+      setBusyAction(null);
+    }
   };
 
   const handleBulkEscalate = async () => {
-    const res = await clearanceApi.bulkEscalate();
-    setBannerMsg(`Supervisor escalation sent for ${res.escalated_count} overdue task(s).`);
-    queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-    queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    setBusyAction("escalate");
+    setErrorMsg(null);
+    try {
+      const res = await clearanceApi.bulkEscalate();
+      setBannerMsg(`Supervisor escalation sent for ${res.escalated_count} overdue task(s).`);
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
+    } catch (err) {
+      setErrorMsg(getApiErrorMessage(err));
+    } finally {
+      setBusyAction(null);
+    }
   };
 
   if (isLoading || !dash) return <LoadingState />;
@@ -56,12 +84,12 @@ export function DepartmentsPage() {
         description="Monitor workload, SLA thresholds, and turnaround performance across clinical support departments."
         actions={
           <>
-            <Button variant="outline" onClick={handleFlagOverdue}>
+            <Button variant="outline" onClick={handleFlagOverdue} loading={busyAction === "scan"} disabled={busyAction !== null}>
               <AlertTriangle className="h-4 w-4 text-amber-600" />
               Scan Overdue SLAs
             </Button>
             {isAdmin && (
-              <Button onClick={handleBulkEscalate}>
+              <Button onClick={handleBulkEscalate} loading={busyAction === "escalate"} disabled={busyAction !== null}>
                 <BellRing className="h-4 w-4" />
                 Escalate to Supervisors
               </Button>
@@ -69,6 +97,12 @@ export function DepartmentsPage() {
           </>
         }
       />
+
+      {errorMsg && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          {errorMsg}
+        </div>
+      )}
 
       {bannerMsg && (
         <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-medium text-teal-900">
@@ -178,7 +212,12 @@ export function DepartmentsPage() {
                           onChange={(e) => setSlaInput(Number(e.target.value))}
                           className="w-20 rounded border border-slate-300 px-2 py-1 text-xs"
                         />
-                        <Button size="sm" onClick={() => handleSaveSla(dept.id)}>Save</Button>
+                        <Button size="sm" onClick={() => handleSaveSla(dept.id)} loading={busyAction === "sla"}>
+                          Save
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setEditingId(null)}>
+                          Cancel
+                        </Button>
                       </div>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-xs font-semibold text-navy-800">
