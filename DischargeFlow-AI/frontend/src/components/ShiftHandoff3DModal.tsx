@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { AlertTriangle, BedDouble, BrainCircuit, Check, CheckCircle2, Copy, DoorOpen, ShieldAlert } from "lucide-react";
+import { AlertTriangle, BedDouble, BrainCircuit, Check, CheckCircle2, Copy, DoorOpen, RefreshCw, ShieldAlert } from "lucide-react";
 import { analyticsApi } from "@/services/endpoints";
 import { Button, LoadingState, Modal, StatusBadge } from "@/components/ui/Primitives";
 import { formatDateTime } from "@/utils/format";
@@ -10,7 +10,7 @@ import { formatDateTime } from "@/utils/format";
 export function ShiftHandoff3DModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
   const [copied, setCopied] = useState(false);
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: ["shift-handoff"],
     queryFn: analyticsApi.shiftHandoff,
     enabled: open,
@@ -18,11 +18,22 @@ export function ShiftHandoff3DModal({ open, onClose }: { open: boolean; onClose:
 
   const handleCopyBriefing = async () => {
     if (!data) return;
-    const summary = [
+    const summaryLines = [
       `DischargeFlow AI Shift Handoff (${formatDateTime(data.generated_at)})`,
       `Operational Readiness Index: ${data.shift_readiness_score}/100`,
       `Active Cases: ${data.summary_counts.active_cases} | Ready Exit: ${data.summary_counts.ready_for_departure} | MD Holds: ${data.summary_counts.clinical_holds} | Overdue SLAs: ${data.summary_counts.overdue_tasks} | Cleaning Beds: ${data.summary_counts.beds_in_cleaning}`,
-    ].join("\n");
+    ];
+    if (data.clinical_holds?.length) {
+      summaryLines.push(
+        `Clinical Holds: ${data.clinical_holds.map((c: any) => `${c.case_number} (${c.patient_name})`).join(", ")}`
+      );
+    }
+    if (data.overdue_tasks?.length) {
+      summaryLines.push(
+        `Overdue SLAs: ${data.overdue_tasks.map((t: any) => `${t.task_type} for ${t.patient_name} (${t.minutes_overdue}m)`).join(", ")}`
+      );
+    }
+    const summary = summaryLines.join("\n");
     try {
       await navigator.clipboard.writeText(summary);
       setCopied(true);
@@ -191,7 +202,16 @@ export function ShiftHandoff3DModal({ open, onClose }: { open: boolean; onClose:
                   <div key={c.id} className="flex items-center justify-between rounded-lg bg-white p-2.5 text-xs shadow-sm">
                     <div>
                       <span className="font-bold text-navy-900">{c.patient_name}</span>
-                      <div className="text-slate-500">{c.case_number} • Est {c.ai_estimated_minutes}m</div>
+                      <div className="text-slate-500">
+                        <button
+                          type="button"
+                          onClick={() => { onClose(); navigate(`/discharges/${c.id}`); }}
+                          className="font-semibold text-teal-700 hover:underline"
+                        >
+                          {c.case_number}
+                        </button>{" "}
+                        • Est {c.ai_estimated_minutes}m
+                      </div>
                     </div>
                     <StatusBadge status="HIGH" label={`${c.ai_risk_score}%`} />
                   </div>
@@ -214,7 +234,11 @@ export function ShiftHandoff3DModal({ open, onClose }: { open: boolean; onClose:
               </div>
             </div>
           </div>
-          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+          <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3">
+            <Button size="sm" variant="outline" loading={isFetching} onClick={() => refetch()}>
+              <RefreshCw className="h-3.5 w-3.5" />
+              Refresh Snapshot
+            </Button>
             <Button size="sm" variant="outline" onClick={handleCopyBriefing}>
               {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
               {copied ? "Briefing Copied" : "Copy Shift Summary"}

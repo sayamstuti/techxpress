@@ -1,16 +1,18 @@
 import React from "react";
+import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Ambulance, CheckCircle2, Clock, CreditCard, HeartPulse, Pill, ShieldAlert, Sparkles } from "lucide-react";
+import { Ambulance, ArrowRight, CheckCircle2, Clock, CreditCard, HeartPulse, Pill, ShieldAlert, Sparkles } from "lucide-react";
 import type { DischargeCase } from "@/types";
 
-const TASK_META: Record<string, { icon: React.ComponentType<{ className?: string }>; label: string }> = {
-  BILLING: { icon: CreditCard, label: "Billing" },
-  PHARMACY: { icon: Pill, label: "Pharmacy" },
-  NURSING: { icon: HeartPulse, label: "Nursing" },
-  TRANSPORT: { icon: Ambulance, label: "Transport" },
+const TASK_META: Record<string, { icon: React.ComponentType<{ className?: string }>; label: string; route: string }> = {
+  BILLING: { icon: CreditCard, label: "Billing", route: "/clearances/billing" },
+  PHARMACY: { icon: Pill, label: "Pharmacy", route: "/clearances/pharmacy" },
+  NURSING: { icon: HeartPulse, label: "Nursing", route: "/clearances/nursing" },
+  TRANSPORT: { icon: Ambulance, label: "Transport", route: "/clearances/transport" },
 };
 
 export function Discharge3DOrbTracker({ dc }: { dc: DischargeCase }) {
+  const navigate = useNavigate();
   return (
     <div className="relative overflow-hidden rounded-2xl border border-navy-800 bg-gradient-to-br from-navy-950 via-navy-900 to-teal-950 p-6 text-white shadow-xl">
       <div className="relative z-10 flex flex-col items-center justify-between gap-6 lg:flex-row">
@@ -60,23 +62,25 @@ export function Discharge3DOrbTracker({ dc }: { dc: DischargeCase }) {
         {/* 4 Floating 3D Satellite Clearance Cards */}
         <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2">
           {dc.clearance_tasks.map((task, idx) => {
-            const meta = TASK_META[task.task_type] || { icon: Clock, label: task.task_type };
+            const meta = TASK_META[task.task_type] || { icon: Clock, label: task.task_type, route: "/departments" };
             const Icon = meta.icon;
             const done = task.status === "COMPLETED";
             const overdue = task.status === "OVERDUE" || task.is_overdue;
             return (
-              <motion.div
+              <motion.button
                 key={task.id}
+                type="button"
+                onClick={() => navigate(meta.route)}
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: idx * 0.07 }}
                 whileHover={{ y: -3, scale: 1.02 }}
-                className={`rounded-xl border p-4 backdrop-blur-md ${
+                className={`group w-full rounded-xl border p-4 text-left backdrop-blur-md transition ${
                   done
-                    ? "border-emerald-400/50 bg-emerald-500/15"
+                    ? "border-emerald-400/50 bg-emerald-500/15 hover:bg-emerald-500/20"
                     : overdue
-                    ? "border-rose-400/60 bg-rose-500/15"
-                    : "border-white/15 bg-white/10"
+                    ? "border-rose-400/60 bg-rose-500/15 hover:bg-rose-500/20"
+                    : "border-white/15 bg-white/10 hover:bg-white/15"
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -96,10 +100,11 @@ export function Discharge3DOrbTracker({ dc }: { dc: DischargeCase }) {
                     {task.status.replace(/_/g, " ")}
                   </span>
                 </div>
-                <div className="mt-2 text-xs text-slate-300">
-                  SLA: {task.sla_minutes}m • {task.assigned_to_name || "Department Pool"}
+                <div className="mt-2 flex items-center justify-between text-xs text-slate-300">
+                  <span>SLA: {task.sla_minutes}m • {task.assigned_to_name || "Department Pool"}</span>
+                  <ArrowRight className="h-3.5 w-3.5 text-teal-300 opacity-70 transition group-hover:translate-x-0.5 group-hover:opacity-100" />
                 </div>
-              </motion.div>
+              </motion.button>
             );
           })}
         </div>
