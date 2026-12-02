@@ -1,11 +1,12 @@
 import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, BrainCircuit, ClipboardCheck, Search, ShieldAlert, Zap } from "lucide-react";
+import { ArrowRight, BrainCircuit, ClipboardCheck, ShieldAlert, Zap } from "lucide-react";
 import { analyticsApi, dischargeApi } from "@/services/endpoints";
+import { getApiErrorMessage } from "@/services/api";
 import { useAuthStore } from "@/store/authStore";
-import { Button, Card, EmptyState, LoadingState, PageHeader, StatusBadge } from "@/components/ui/Primitives";
-import { AnimatedProgressBar, Glass3DHero } from "@/components/ui/MotionPrimitives";
+import { Button, Card, EmptyState, LoadingState, PageHeader, SearchInput, StatusBadge } from "@/components/ui/Primitives";
+import { AnimatedFilterTabs, AnimatedProgressBar, Glass3DHero } from "@/components/ui/MotionPrimitives";
 import { ShiftHandoff3DModal } from "@/components/ShiftHandoff3DModal";
 import { formatDateTime, formatMinutes } from "@/utils/format";
 
@@ -18,6 +19,7 @@ export function DischargesPage() {
   const [statusFilter, setStatusFilter] = useState("");
   const [handoffOpen, setHandoffOpen] = useState(false);
   const [triaging, setTriaging] = useState(false);
+  const [triageError, setTriageError] = useState<string | null>(null);
   const [triageSummary, setTriageSummary] = useState<Record<string, any> | null>(null);
 
   const { data, isLoading } = useQuery({
@@ -31,11 +33,14 @@ export function DischargesPage() {
 
   const handleBatchTriage = async () => {
     setTriaging(true);
+    setTriageError(null);
     try {
       const res = await analyticsApi.batchTriage();
       setTriageSummary(res);
       queryClient.invalidateQueries({ queryKey: ["discharges"] });
       queryClient.invalidateQueries({ queryKey: ["ai"] });
+    } catch (err) {
+      setTriageError(getApiErrorMessage(err));
     } finally {
       setTriaging(false);
     }
@@ -84,6 +89,12 @@ export function DischargesPage() {
         ]}
       />
 
+      {triageError && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+          {triageError}
+        </div>
+      )}
+
       {triageSummary && (
         <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-4 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -105,17 +116,28 @@ export function DischargesPage() {
         </div>
       )}
 
+      <AnimatedFilterTabs
+        layoutId="discharges-status-filter"
+        active={statusFilter}
+        onChange={setStatusFilter}
+        tabs={[
+          { id: "", label: "All Cases" },
+          { id: "CLEARANCE_IN_PROGRESS", label: "Clearing" },
+          { id: "CLINICAL_HOLD", label: "Clinical Hold" },
+          { id: "READY_FOR_DEPARTURE", label: "Ready Exit" },
+          { id: "DEPARTED", label: "Departed" },
+          { id: "COMPLETED", label: "Completed" },
+        ]}
+      />
+
       <Card className="p-4">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="relative min-w-[240px] flex-1">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search case #, patient name, or MRN..."
-              className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm"
-            />
-          </div>
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Search case #, patient name, or MRN..."
+            className="min-w-[240px] flex-1"
+          />
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}

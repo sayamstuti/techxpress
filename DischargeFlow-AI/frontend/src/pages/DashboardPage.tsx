@@ -415,7 +415,25 @@ export function DashboardPage() {
         </Card>
 
         <Card>
-          <CardHeader title="Real-Time Activity Feed" subtitle="Latest clinical & clearance events" />
+          <CardHeader
+            title="Real-Time Activity Feed"
+            subtitle="Latest clinical & clearance events"
+            actions={
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  navigate(
+                    ["SUPER_ADMIN", "HOSPITAL_ADMIN", "AUDITOR"].includes(user?.role_name || "")
+                      ? "/audit-logs"
+                      : "/notifications"
+                  )
+                }
+              >
+                {["SUPER_ADMIN", "HOSPITAL_ADMIN", "AUDITOR"].includes(user?.role_name || "") ? "Audit Trail" : "Alerts"}
+              </Button>
+            }
+          />
           <div className="max-h-96 divide-y divide-slate-100 overflow-y-auto">
             {activity_feed.length === 0 ? (
               <div className="p-6 text-center text-xs text-slate-500">No recent events recorded.</div>
